@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#102d28">
+  <title>Poolside — 3D Gaussian Splatting by Camilo Pestana</title>
+  <meta name="description" content="Explore a pool deck in 3D. See the depth behind a 13-second camera sweep and download the 2.3 million Gaussian reconstruction.">
+  <meta property="og:title" content="Poolside · A 3D Gaussian reconstruction">
+  <meta property="og:description" content="Explore Camilo Pestana’s reconstruction of a 13-second video.">
+  <meta property="og:image" content="https://elcronos.github.io/camilopestana.github.io/poolside/deck.jpg">
+  <link rel="icon" type="image/svg+xml" href="mark.svg">
+  <link rel="preload" href="deck.jpg" as="image" fetchpriority="high">
+  <link rel="stylesheet" href="page.css">
+  <script defer src="restore.js"></script>
+  <script defer src="restore-html.js"></script>
+  <script defer src="page.js"></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 1.7 9 5v10.6l-9 5-9-5V6.7l9-5Zm0 10.1v10M3 7l9 4.8L21 7M7.5 4.3l9.1 5.1"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.8c0-1.4 1.4-2.1 2.6-1.4l12 7.2c1.1.7 1.1 2.1 0 2.8l-12 7.2c-1.2.7-2.6 0-2.6-1.4z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.4"/></symbol>
+</svg>
+<main>
+  <div id="scene" aria-hidden="true">
+    <img class="visible" src="deck.jpg" fetchpriority="high" alt="">
+    <img src="fountain.jpg" fetchpriority="low" alt="">
+    <img src="coast.jpg" fetchpriority="low" alt="">
+    <img src="depth.jpg" fetchpriority="low" alt="">
+  </div>
+  <header>
+    <div class="signature"><img alt="" src="mark.svg" width="40" height="40">Camilo Pestana</div>
+    <nav aria-label="Scene">
+      <button id="details" aria-label="Scene notes" aria-haspopup="dialog"><svg><use href="#i-info"/></svg><span>Scene notes</span></button>
+      <button id="download" class="glass" aria-label="Downloads" aria-haspopup="dialog"><svg><use href="#i-download"/></svg><span>Downloads</span></button>
+    </nav>
+  </header>
+  <section class="intro" aria-label="Poolside">
+    <div class="title">
+      <div class="type"><i></i>3D Gaussian Splatting</div>
+      <h1>Poolside</h1>
+      <p class="stats">13.3 seconds of video <span>·</span> 2,307,836 Gaussians</p>
+      <div class="actions">
+        <button class="primary" id="explore" aria-haspopup="dialog"><svg><use href="#i-cube"/></svg>Explore in 3D</button>
+        <button class="glass" id="tour" aria-haspopup="dialog"><svg><use href="#i-play"/></svg>Play tour</button>
+      </div>
+    </div>
+    <div class="gallery" role="group" aria-label="Rendered viewpoints">
+      <div class="frame">
+        <div class="caption" aria-live="polite" aria-atomic="true"><span id="number">01</span><b></b><span id="viewName">Pool deck</span></div>
+        <div class="arrows">
+          <button id="prev" aria-label="Previous view"><svg><use href="#i-arrow"/></svg></button>
+          <button id="next" aria-label="Next view"><svg><use href="#i-arrow"/></svg></button>
+        </div>
+      </div>
+      <div class="strip">
+        <button aria-label="Pool deck" data-key="deck" aria-pressed="true"><img src="deck-small.jpg" alt=""></button>
+        <button aria-label="Garden fountain" data-key="fountain" aria-pressed="false"><img src="fountain-small.jpg" alt=""></button>
+        <button aria-label="Ocean view" data-key="coast" aria-pressed="false"><img src="coast-small.jpg" alt=""></button>
+        <button aria-label="Depth map" data-key="depth" aria-pressed="false"><img src="depth-small.jpg" alt=""></button>
+      </div>
+    </div>
+  </section>
+</main>
+<dialog id="media" aria-label="Poolside interactive experience">
+  <div class="screen">
+    <div id="wait" role="status">Opening 3D view…</div>
+    <div id="stage"></div>
+    <button class="close glass" aria-label="Close viewer" data-close><svg><use href="#i-close"/></svg></button>
+    <section id="scrub" hidden aria-label="Rendered views">
+      <div id="trackCaption">Rendered views <span>·</span> Drag to look around</div>
+      <div id="trackControls">
+        <button id="trackPlay">Tour</button>
+        <input type="range" min="0" max="494" step="1" value="205" id="trackRange" aria-label="Camera position">
+        <button id="trackDepth" aria-pressed="false">Depth</button>
+      </div>
+    </section>
+    <section id="fallback" hidden><h2>Try the rendered tour</h2><p>This browser couldn't load the WebGL 2 viewer. You can watch the full camera sweep as a video.</p><button class="primary" id="retryVideo">Play tour</button></section>
+  </div>
+</dialog>
+<dialog class="panel" id="notes" aria-labelledby="notes-title">
+  <button class="close" aria-label="Close scene notes" data-close><svg><use href="#i-close"/></svg></button>
+  <div class="type"><i></i>Scene notes</div>
+  <h2 id="notes-title">From video to 3D</h2>
+  <p>Watch the edge of the wooden table as you shift the camera. It moves across the view faster than the palms behind it. That difference is called parallax.</p>
+  <p>We tracked features across 41 views of a 13.3-second pan. Because the camera mostly turned in place, a depth model helped estimate how far away each surface was. The reconstruction uses 2,307,836 soft, coloured ellipsoids called Gaussians.</p>
+  <p>The browser projects and blends them as you move. The interactive preview uses a lighter model for speed. The stills, tour and full downloads use all the Gaussians.</p>
+  <p>The scene is static. People and water stay still, and the view stays close to the original camera path. Depth is relative. Without WebGL 2 you can scrub through rendered colour and depth views instead.</p>
+  <div class="keys"><b>Inside the viewer</b><p>Drag to look around. Pinch or scroll to zoom. Use two fingers or Shift-drag to shift sideways. Switch to Depth to see near surfaces in gold and distant ones in blue.</p></div>
+  <button class="primary" id="notesExplore">Explore in 3D <svg><use href="#i-arrow"/></svg></button>
+</dialog>
+<dialog class="panel" id="downloads" aria-labelledby="downloads-title">
+  <button class="close" aria-label="Close downloads" data-close><svg><use href="#i-close"/></svg></button>
+  <div class="type"><i></i>Poolside</div>
+  <h2 id="downloads-title">Downloads</h2>
+  <p>Keep a copy of the scene, open it offline or edit the Gaussians in your own project.</p>
+  <div class="files">
+    <a href="Explore.html" download="Poolside-Preview.html"><div><strong>Interactive preview</strong><small>HTML · 16 MB · Mobile friendly</small></div><svg><use href="#i-download"/></svg></a>
+    <a href="Poolside-Tour.mp4" download><div><strong>Rendered tour</strong><small>MP4 · 7.6 MB · 16.5 seconds</small></div><svg><use href="#i-download"/></svg></a>
+    <a href="video-to-splat.zip" download><div><strong>Video to Splat source</strong><small>ZIP · 3.5 MB · Python, C++ and agent skill</small></div><svg><use href="#i-download"/></svg></a>
+    <button data-file="html"><div><strong>Full offline viewer</strong><small>HTML · 74 MB · WebGL 2</small></div><svg><use href="#i-download"/></svg></button>
+    <button data-file="ply"><div><strong>Full Gaussian model</strong><small>PLY · 157 MB · Editable</small></div><svg><use href="#i-download"/></svg></button>
+  </div>
+  <div class="prepare"><p id="progressLabel" role="status">The two full files are built in your browser from a 78 MB archive. A desktop browser works best.</p>
+  <progress max="1" value="0" id="progress" hidden></progress>
+  <a class="primary" id="save" hidden>Save file</a></div>
+</dialog>
+<noscript>Open <a href="Explore.html">the standalone viewer</a> with JavaScript enabled, or <a href="Poolside-Tour.mp4">watch the tour</a>.</noscript>
+</body>
+</html>

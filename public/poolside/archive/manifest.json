@@ -1,0 +1,61 @@
+{
+  "format": "poolside-shuffle68-zlib-v1",
+  "bytes": 156933265,
+  "sha256": {
+    "Poolside.ply": "313ae3e1ab5767f64613893ebc36f24e8adb308b0ea2251211fbf9d0918c2ab5",
+    "Poolside.html": "ef9dae2268425ef9fb136b9d27a1f7a464810755cbabd4d2c672b3d04047ee0b",
+    "cam.json": "23afa60a9b0a66e54b27566a3ab9f389138bc519a2fcc9e054274fe6a5ffb238"
+  },
+  "parts": [
+    {
+      "name": "poolside-0000.bin",
+      "bytes": 8388608,
+      "sha256": "65185b0f30582a02e7b8b4c18e9fd2f1dfcb0f84081af875e6d8ace36a8d5071"
+    },
+    {
+      "name": "poolside-0001.bin",
+      "bytes": 8388608,
+      "sha256": "32d12dac224d81fb187baf0d41e95a1ff49e345fed882490e158a0e0c6734ef6"
+    },
+    {
+      "name": "poolside-0002.bin",
+      "bytes": 8388608,
+      "sha256": "473e501b202c95bab0e61a2dd4f9fac73365ce9b70c329e30ed1c86053d171f1"
+    },
+    {
+      "name": "poolside-0003.bin",
+      "bytes": 8388608,
+      "sha256": "7f94e8cfbeb26ed233f60e0222bd4d4ad79382e56e05c270c4454375d71e2a41"
+    },
+    {
+      "name": "poolside-0004.bin",
+      "bytes": 8388608,
+      "sha256": "7b556ab25f0df87ae8130ed518af07c6d9ce7ccfbf03d984ad63517a14e55c7b"
+    },
+    {
+      "name": "poolside-0005.bin",
+      "bytes": 8388608,
+      "sha256": "7ed551f024856386a3a433d439f6a818e5a6a42e371c456a328689684f2c663a"
+    },
+    {
+      "name": "poolside-0006.bin",
+      "bytes": 8388608,
+      "sha256": "1e896276aab7a7ebd5f6adbe04025c461e745d1d2726191da9c4631937414692"
+    },
+    {
+      "name": "poolside-0007.bin",
+      "bytes": 8388608,
+      "sha256": "1e725ccfbf0b7cccd5dd7a3268214e8269acba276d35d564bf4a745930aa4a96"
+    },
+    {
+      "name": "poolside-0008.bin",
+      "bytes": 8388608,
+      "sha256": "9d6872ac58069c262a01c1ab174a3e48464888dc7f76c64dd06a3275cd4dacdf"
+    },
+    {
+      "name": "poolside-0009.bin",
+      "bytes": 2646456,
+      "sha256": "96e90d75c68e54f2cb032aae0891a45de80894e1f8f5b3a5f759ad12721153ca"
+    }
+  ]
+}
