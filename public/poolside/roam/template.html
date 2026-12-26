@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no,maximum-scale=1">
+<meta name="theme-color" content="#102825">
+<title>Poolside · Walk the deck</title>
+<meta name="description" content="Walk around a generated tropical pool. Follow the deck, cross the pond or head to the shore.">
+<style>
+:root{color-scheme:dark;--a:#baf8d6;--top:max(14px,env(safe-area-inset-top));--left:max(15px,env(safe-area-inset-left));--right:max(15px,env(safe-area-inset-right));--base:max(20px,env(safe-area-inset-bottom));--pad:148px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:#102825;color:white;overflow:hidden;touch-action:none;overscroll-behavior:none;margin:0;user-select:none;-webkit-user-select:none;font:500 14px/1.35 system-ui,sans-serif}
+#viewport,#hud,#loading{position:fixed;inset:0;width:100%;height:100%}
+#viewport{cursor:grab;touch-action:none}
+#viewport:active{cursor:grabbing}
+#hud{pointer-events:none;background:linear-gradient(#0820194a,transparent 18%,transparent 70%,#04181266)}
+button,a{color:inherit;font:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:none;border-radius:50px;text-decoration:none;min-height:44px;min-width:44px;padding:0;pointer-events:auto;touch-action:none}
+button:focus-visible,a:focus-visible{outline:3px solid var(--a);outline-offset:3px}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.glass{background:#081c1abf;border:1px solid #ffffff36;box-shadow:0 3px 15px #00110b21;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+button:active,.pressed{background:#f9fffd42}
+header{position:absolute;top:var(--top);left:var(--left);right:var(--right);display:flex;gap:8px;align-items:center}
+#brand{margin-right:auto;padding:0 16px 0 10px;font:normal 22px Georgia,serif;white-space:nowrap;letter-spacing:-.5px}
+#brand svg{width:16px}
+#brand small{font:600 10px/1 system-ui;color:var(--a);letter-spacing:1px;text-transform:uppercase;padding-left:10px;border-left:1px solid #ffffff50;margin-left:3px}
+#pad{position:absolute;left:var(--left);bottom:var(--base);width:var(--pad);height:var(--pad);border-radius:50%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);align-items:stretch;pointer-events:auto}
+#pad button{min-width:0;min-height:0}
+#pad svg{width:25px;height:25px}
+#forward{grid-column:2;grid-row:1;background:var(--a);color:#0c332b;transform:scale(1.08)}
+#left{grid-column:1;grid-row:2;transform:rotate(-90deg)}
+#right{grid-column:3;grid-row:2;transform:rotate(90deg)}
+#back{grid-column:2;grid-row:3;transform:rotate(180deg)}
+#step{grid-column:2;grid-row:2;color:var(--a)}
+#pad button.pressed{background:white;color:#0d4339}
+#tour{position:absolute;bottom:var(--base);left:50%;transform:translateX(-50%);padding:0 19px;font-weight:680;white-space:nowrap}
+#tour svg{width:15px;height:15px;fill:currentColor;stroke:none;color:var(--a)}
+#map{position:absolute;bottom:var(--base);right:var(--right);border-radius:21px;padding:6px}
+#map svg{width:126px;height:110px;stroke:none;overflow:visible}
+#hint{position:absolute;bottom:calc(var(--base) + var(--pad) + 17px);left:50%;transform:translateX(-50%);border-radius:25px;white-space:nowrap;padding:9px 14px;font-size:13px;transition:opacity .35s}
+#loading{background:radial-gradient(ellipse at top,#285b52,#0a2420);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:4;text-align:center;padding:20px}
+h1,h2{font:normal 38px/1.1 Georgia,serif;margin:0}
+progress{width:min(230px,70vw);height:6px;accent-color:var(--a)}
+dialog{border:1px solid #ffffff29;border-radius:26px;background:#102b28;color:white;width:min(425px,93vw);max-height:85%;max-height:85dvh;padding:25px;overscroll-behavior:contain;touch-action:pan-y}
+dialog::backdrop{background:#00100db0}
+dialog h2{font-size:30px;margin:5px 0 19px}
+dialog p{color:#d7e7e1;font-size:14px;line-height:1.55}
+dialog b{color:var(--a)}
+dialog button,dialog a{touch-action:manipulation}
+.close{position:absolute;right:14px;top:15px;background:#ffffff14;font-size:22px}
+.options{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.options>*{background:#ffffff12;font-size:13px;padding:6px}
+#ply,#save{grid-column:span 2;background:var(--a);color:#10322b;font-weight:700}
+#capture{color:var(--a);margin-top:9px}
+#status{font-size:12px;margin-bottom:0}
+[hidden]{display:none!important}
+@media(max-width:620px){
+ :root{--pad:134px}
+ #brand{font-size:19px;padding-right:12px;gap:4px}
+ #brand small{font-size:9px;letter-spacing:.7px;padding-left:7px}
+ #map svg{width:81px;height:73px}
+ #map{border-radius:16px}
+ #tour{left:calc(50% + 20px);font-size:13px;padding:0 13px}
+ #hint{font-size:12px}
+}
+@media(max-width:370px){:root{--pad:114px;--left:8px;--right:8px}#map svg{width:68px;height:61px}#tour{padding:0 9px}header{gap:4px}#brand small{font-size:8px}}
+@media(max-height:520px){:root{--pad:121px;--base:max(10px,env(safe-area-inset-bottom));--top:max(8px,env(safe-area-inset-top))}#hint{bottom:calc(var(--base) + 58px)}#map svg{width:97px;height:85px}}
+</style>
+</head>
+<body>
+<canvas id="viewport" aria-label="Generated poolside scene. Swipe up to walk and sideways to turn."></canvas>
+<div id="hud">
+<svg width="0" height="0" style="position:absolute;width:0;height:0"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+</defs></svg>
+<header>
+<a id="brand" href="https://elcronos.github.io/camilopestana.github.io/poolside/?v=4" class="glass" aria-label="Back to the original Poolside gallery"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg>Poolside <small>Generated</small></a>
+<button class="glass" id="home" aria-label="Return to start" title="Return to start"><svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></svg></button>
+<button class="glass" id="reverse" aria-label="Turn around" title="Turn around"><svg viewBox="0 0 24 24"><path d="M18 20v-9a6 6 0 0 0-12 0v7m-4-4 4 5 4-5"/></svg></button>
+<button class="glass" id="info" aria-label="Help and downloads" title="Help and downloads"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M11 11h1v5m-1 0h2M12 7.5v.2"/></svg></button>
+</header>
+<div id="hint" class="glass">Swipe up to walk · Drag sideways to turn</div>
+<div id="pad" class="glass">
+<button id="forward" data-dir="1,0" aria-label="Walk forward"><svg><use href="#arrow"/></svg></button>
+<button id="left" data-dir="0,-1" aria-label="Step left"><svg><use href="#arrow"/></svg></button>
+<button id="step" data-dir="1,0" aria-label="Take a step forward"><svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M4 13C1 6 5 3 7 4c2 1 2 4 2 8Zm1 2 4-1c2 6-4 6-4 1Zm10-5c0-5 1-9 4-8 3 1 3 6 1 9Zm0 2 4 1c-1 6-6 4-4-1Z"/></svg></button>
+<button id="right" data-dir="0,1" aria-label="Step right"><svg><use href="#arrow"/></svg></button>
+<button id="back" data-dir="-1,0" aria-label="Walk backward"><svg><use href="#arrow"/></svg></button>
+</div>
+<button id="tour" class="glass"><svg viewBox="0 0 16 16"><path id="play" d="M3 1L15 8 3 15Z"/></svg><span id="label">Auto walk</span></button>
+<button id="map" class="glass" aria-label="Jump to a viewpoint" title="Jump to a viewpoint">
+<svg viewBox="-10 -20 30 27">
+<rect x="-9.2" y="-19" width="28.7" height="24.8" fill="#aecca1" rx="1"/>
+<path fill="#dbcaa6" d="M15.5-19H20V5.8h-4.5zM-9-19h21.8V5.5H-9z"/>
+<path fill="#b18e6c" d="M-2.1-16h4.2V4.75h-4.2z"/>
+<path fill="#387d7b" d="M-7.4-16h5.2V2h-5.2z"/><path fill="#39abbb" d="M2.2-16h8V1h-8z"/>
+<path stroke="#fff5d5" stroke-width=".6" d="M-7.5-7.62H-2M12.5-17.48h3M12.5-6h3M12.5 3.32h3"/>
+<path stroke="#735037" stroke-width=".92" d="M-.46 0H.5M-.63-3.2h.96"/>
+<path stroke="#fff4d7" stroke-width="1" d="M-1.8-5.2H0M-1.8-6.58H0M-1.8-8.67H0M-1.8-10.1H0M-1.8-12.2H0M-1.8-13.6H0"/>
+<path id="marker" d="M0-2.4 1.46 1.6 0 1.04-1.46 1.6Z" stroke="#09352f" stroke-width=".56" fill="#b6ffda"/>
+</svg></button>
+</div>
+<dialog id="places"><button class="close" aria-label="Close">×</button><h2>Go to a spot</h2><div id="points" class="options"></div><p>Keep walking in any direction from there. The arrow on the map shows where you’re facing.</p></dialog>
+<dialog id="help">
+<button class="close" aria-label="Close">×</button>
+<h2>Walk the deck</h2>
+<p>Hold <b>↑</b> or swipe up to walk. Swipe sideways to turn. Drag with two fingers to look up or down. Tap the map to jump. <b>Auto walk</b> makes a loop around the pool. Touch the scene to take over.</p>
+<p>On desktop use <b>W A S D</b> to walk, drag to look and press <b>R</b> to reset.</p>
+<p>The two tables, loungers, pond and pool follow a 13-second phone pan. Distances are estimates. The villas, hidden surfaces and paths beyond the frame are imagined. The live scene uses 3D meshes with AI-generated materials.</p>
+<div class="options">
+<button id="ply">Build Gaussian PLY · 51 MB</button><a id="save" download="Poolside-Generated.ply" hidden>Save Gaussian PLY</a>
+<a id="offline" download="Poolside-Roam.html" href="index.html">Offline HTML ↓</a><a id="source" href="https://elcronos.github.io/camilopestana.github.io/poolside/roam/Source.zip" download>Source ZIP ↓</a>
+</div>
+<p id="status" role="status">The Gaussian export samples the generated surfaces. It has static water and omits the sky. For lower memory use, export on desktop.</p>
+<a id="capture" href="https://elcronos.github.io/camilopestana.github.io/poolside/Explore.html?v=3">Open original video splats</a>
+</dialog>
+<div id="loading"><h1>Poolside</h1><progress id="progress" max="1" value="0"></progress><span id="message" role="status">Building the gardens…</span></div>
+<script>window.embedded=/*ASSETS*/{};</script>
+<script>/*APP*/</script>
+</body></html>

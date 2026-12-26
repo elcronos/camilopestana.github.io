@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#102d28">
   <title>Poolside — 3D Gaussian Splatting by Camilo Pestana</title>
-  <meta name="description" content="Explore a pool deck in 3D. See the depth behind a 13-second camera sweep and download the 2.3 million Gaussian reconstruction.">
+  <meta name="description" content="Walk around a generated 3D resort and compare it with 2.3 million Gaussian splats from a 13-second camera sweep.">
   <meta property="og:title" content="Poolside · A 3D Gaussian reconstruction">
   <meta property="og:description" content="Explore Camilo Pestana’s reconstruction of a 13-second video.">
   <meta property="og:image" content="https://elcronos.github.io/camilopestana.github.io/poolside/deck.jpg">
@@ -15,15 +15,16 @@
     // Open previously shared walk links directly, before loading the gallery.
     const query=new URLSearchParams(location.search);
     if(query.has('walk') || location.hash==='#walk'){
-      const target=new URLSearchParams({v:'3',view:query.get('view')||'deck'});
+      const target=new URLSearchParams();
+      if(query.get('tour')==='1')target.set('tour','1');
       if(query.get('cpu')==='1')target.set('cpu','1');
-      location.replace('Explore.html?'+target);
+      location.replace('roam/'+(target.size?'?'+target:''));
     }
   </script>
   <link rel="stylesheet" href="page.css?v=3">
   <script defer src="restore.js"></script>
   <script defer src="restore-html.js"></script>
-  <script defer src="page.js?v=3"></script>
+  <script defer src="page.js?v=4"></script>
 </head>
 <body>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -50,12 +51,12 @@
   </header>
   <section class="intro" aria-label="Poolside">
     <div class="title">
-      <div class="type"><i></i>3D Gaussian Splatting</div>
+      <div class="type"><i></i>Gaussian capture &amp; generated 3D</div>
       <h1>Poolside</h1>
-      <p class="stats">13.3 seconds of video <span>·</span> 2,307,836 Gaussians</p>
+      <p class="stats">13.3 seconds of video <span>·</span> Two ways to explore</p>
       <div class="actions">
-        <button class="primary" id="explore"><svg><use href="#i-cube"/></svg>Walk the deck</button>
-        <button class="glass" id="tour" aria-haspopup="dialog"><svg><use href="#i-play"/></svg>Play tour</button>
+        <button class="primary" id="explore"><svg><use href="#i-cube"/></svg>Walk in 3D</button>
+        <button class="glass" id="tour" aria-haspopup="dialog"><svg><use href="#i-play"/></svg>Video tour</button>
       </div>
     </div>
     <div class="gallery" role="group" aria-label="Rendered viewpoints">
@@ -85,11 +86,9 @@
   <button class="close" aria-label="Close scene notes" data-close><svg><use href="#i-close"/></svg></button>
   <div class="type"><i></i>Scene notes</div>
   <h2 id="notes-title">From video to 3D</h2>
-  <p>Watch the edge of the wooden table as you shift the camera. It moves across the view faster than the palms behind it. That difference is called parallax.</p>
-  <p>We tracked features across 41 views of a 13.3-second pan. Because the camera mostly turned in place, a depth model helped estimate how far away each surface was. The reconstruction uses 2,307,836 soft, coloured ellipsoids called Gaussians.</p>
-  <p>The browser projects and blends them as you move. The interactive preview uses a lighter model for speed. The stills, tour and full downloads use all the Gaussians.</p>
-  <p>You can take a few steps on the deck. The camera mostly turned in place, so the walk stops where the video runs out of detail. You may see softer edges near the table. People and water stay still.</p>
-  <div class="keys"><b>Inside the viewer</b><p>Swipe up to walk forward or down to go back. Drag sideways to turn. Tap the footprints to take one step or hold an arrow to keep moving. On a keyboard use W A S D. Pinch or scroll to zoom. Switch to Depth to see near surfaces in gold and distant ones in blue.</p></div>
+  <p><strong>Walk in 3D</strong> opens a generated version of the resort. The tables, pool and pond follow the footage. We estimated the layout and built complete objects with AI-generated textures. The far side of the pool, villas and beach paths are imagined.</p>
+  <div class="keys"><b>Inside the walkthrough</b><p>Hold the forward arrow to walk past both tables. Drag sideways to turn, tap the map to jump, or tap Auto walk for a guided loop. On a keyboard use W A S D.</p></div>
+  <p><strong>The original capture</strong> uses 2,307,836 Gaussian splats built from 41 views of a phone pan. A depth model helped estimate distance because the phone mostly rotated in place. The gallery and video tour use those splats. You can shift the viewpoint slightly in the <a style="text-decoration:underline" href="Explore.html?v=3">original viewer</a>.</p>
   <button class="primary" id="notesExplore">Walk the deck <svg><use href="#i-arrow"/></svg></button>
 </dialog>
 <dialog class="panel" id="downloads" aria-labelledby="downloads-title">
@@ -98,11 +97,14 @@
   <h2 id="downloads-title">Downloads</h2>
   <p>Keep a copy of the scene, open it offline or edit the Gaussians in your own project.</p>
   <div class="files">
-    <a href="Explore.html?v=3" download="Poolside-Walk.html"><div><strong>Offline walking viewer</strong><small>HTML · 16 MB · Mobile friendly</small></div><svg><use href="#i-download"/></svg></a>
+    <a href="roam/index.html" download="Poolside-Roam.html"><div><strong>Generated walkthrough</strong><small>Offline HTML · 2.9 MB · Free movement</small></div><svg><use href="#i-download"/></svg></a>
+    <a href="roam/?model=1"><div><strong>Generated Gaussian model</strong><small>Build PLY in browser · 51 MB</small></div><svg><use href="#i-arrow"/></svg></a>
+    <a href="roam/Source.zip" download><div><strong>Walkthrough source</strong><small>ZIP · Code, textures and build instructions</small></div><svg><use href="#i-download"/></svg></a>
+    <a href="Explore.html?v=3" download="Poolside-Walk.html"><div><strong>Original splat viewer</strong><small>HTML · 16 MB · Mobile friendly</small></div><svg><use href="#i-download"/></svg></a>
     <a href="Poolside-Tour.mp4" download><div><strong>Rendered tour</strong><small>MP4 · 7.6 MB · 16.5 seconds</small></div><svg><use href="#i-download"/></svg></a>
     <a href="video-to-splat.zip?v=3" download><div><strong>Video to Splat source</strong><small>ZIP · 3.6 MB · Python, C++ and agent skill</small></div><svg><use href="#i-download"/></svg></a>
     <button data-file="html"><div><strong>Original camera path</strong><small>Full offline HTML · 74 MB · WebGL 2</small></div><svg><use href="#i-download"/></svg></button>
-    <button data-file="ply"><div><strong>Full Gaussian model</strong><small>PLY · 157 MB · Editable</small></div><svg><use href="#i-download"/></svg></button>
+    <button data-file="ply"><div><strong>Original Gaussian model</strong><small>PLY · 157 MB · Editable</small></div><svg><use href="#i-download"/></svg></button>
   </div>
   <div class="prepare"><p id="progressLabel" role="status">The two full files are built in your browser from a 78 MB archive. A desktop browser works best.</p>
   <progress max="1" value="0" id="progress" hidden></progress>

@@ -66,9 +66,7 @@ function startTour(){
 }
 $('tour').onclick=startTour;
 function explore(){
-  const scene=new URLSearchParams({v:'3',view:previews[selected].dataset.key});
-  if(new URLSearchParams(location.search).get('cpu')==='1')scene.set('cpu','1');
-  location.assign('Explore.html?'+scene);
+  location.assign('roam/'+(new URLSearchParams(location.search).get('cpu')==='1'?'?cpu=1':''));
 }
 $('notesExplore').onclick=()=>{$('notes').close();explore()};
 $('explore').onclick=explore;
