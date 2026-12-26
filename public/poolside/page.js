@@ -47,8 +47,6 @@ $('download').onclick=()=>$('downloads').showModal();
 const media=$('media'),stage=$('stage');
 let frame=null,deadline;
 function clearScreen(){
-  $('scrub').hidden=true;
-  stage.classList.remove('track');
   window.clearTimeout(deadline);
   frame=null;
   stage.querySelector('video')?.pause();
@@ -77,82 +75,20 @@ function startTour(){
   video.play().catch(()=>{video.controls=true});
 }
 $('retryVideo').onclick=$('tour').onclick=startTour;
-// Rendered frame scrubbing preserves the camera path on devices without WebGL 2.
-function renderedViews(){
-  clearScreen();
-  const seek=$('trackRange'), play=$('trackPlay'), shade=$('trackDepth');
-  const source=previews[selected].dataset.key;
-  let at={deck:205,fountain:103,coast:349,depth:205}[source];
-  let depth=source==='depth',drag=null,video;
-  $('scrub').hidden=false;
-  stage.classList.add('track');
-  function setFrame(pos){
-    at=Math.max(0,Math.min(494,Math.round(pos)));
-    seek.value=at;
-    if(video.readyState>0)video.currentTime=at/30;
-  }
-  function pause(){
-    video.pause();
-    play.textContent='Tour';
-  }
-  function toggle(){
-    if(video.paused){
-      if(at>=493)setFrame(0);
-      video.play().catch(pause);
-    }else pause();
-  }
-  function change(){
-    if(video)video.pause();
-    const v=video=document.createElement('video');
-    v.playsInline=true;
-    v.muted=true;
-    v.preload='auto';
-    v.poster=depth?'depth.jpg':(source==='depth'?'deck.jpg':source+'.jpg');
-    v.setAttribute('aria-label',depth?'Pre-rendered relative depth':'Pre-rendered colour view');
-    v.onloadedmetadata=()=>{if(video===v)setFrame(at)};
-    v.onplay=()=>play.textContent='Pause';
-    v.onended=()=>{pause();seek.value=at=494};
-    v.ontimeupdate=()=>{if(!v.paused&&v===video)seek.value=at=Math.min(494,Math.round(v.currentTime*30))};
-    v.onerror=()=>{if(v.isConnected&&v===video)fallback()};
-    v.src=depth?'depth.mp4':'Poolside-Tour.mp4';
-    stage.replaceChildren(v);
-    shade.textContent=depth?'Colour':'Depth';
-    shade.setAttribute('aria-pressed',String(depth));
-    play.textContent='Tour';
-    v.onpointerdown=e=>{
-      pause();
-      drag=[e.clientX,at];
-      v.setPointerCapture(e.pointerId);
-    };
-    v.onpointermove=e=>{if(drag)setFrame(drag[1]-(e.clientX-drag[0])*450/v.clientWidth)};
-    v.onpointerup=v.onpointercancel=()=>drag=null;
-  }
-  play.onclick=toggle;
-  seek.oninput=()=>{pause();setFrame(+seek.value)};
-  shade.onclick=()=>{depth=!depth;change()};
-  change();
-  seek.focus();
-}
-document.addEventListener('keydown',e=>{
-  if($('scrub').hidden||e.metaKey||e.ctrlKey||e.altKey)return;
-  if(e.key.toLowerCase()==='d')$('trackDepth').click();
-  if(e.code==='Space' && e.target.tagName!=='BUTTON'){e.preventDefault();$('trackPlay').click()}
-});
+const params=new URLSearchParams(location.search);
 function explore(){
   clearScreen();
   $('wait').hidden=false;
   media.showModal();
-  if(!window.WebGL2RenderingContext || !window.DecompressionStream){
-    renderedViews();
-    return;
-  }
   frame=document.createElement('iframe');
-  frame.title='Poolside · Interactive Gaussian scene';
+  frame.title='Poolside · Walk the deck';
   frame.allowFullscreen=true;
-  frame.src='Explore.html';
-  frame.onerror=renderedViews;
+  const scene=new URLSearchParams({walk:'2',view:previews[selected].dataset.key});
+  if(params.get('cpu')==='1')scene.set('cpu','1');
+  frame.src='Explore.html?'+scene;
+  frame.onerror=fallback;
   stage.append(frame);
-  deadline=window.setTimeout(renderedViews,75000);
+  deadline=window.setTimeout(fallback,75000);
 }
 $('notesExplore').onclick=()=>{$('notes').close();explore()};
 $('explore').onclick=explore;
@@ -162,11 +98,10 @@ window.addEventListener('message',event=>{
     case 'poolside:ready':
       window.clearTimeout(deadline);
       $('wait').hidden=true;
-      frame.contentWindow.postMessage('poolside:'+previews[selected].dataset.key,location.origin);
       frame.focus();
       break;
     case 'poolside:close':media.close();break;
-    case 'poolside:error':renderedViews();break;
+    case 'poolside:error':fallback();break;
   }
 });
 const fullFiles=[...document.querySelectorAll('[data-file]')];
@@ -224,3 +159,4 @@ async function restore(ext){
   }
 }
 fullFiles.forEach(button=>button.onclick=()=>restore(button.dataset.file));
+if(params.has('walk') || location.hash==='#walk')explore();

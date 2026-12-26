@@ -11,10 +11,10 @@
   <meta property="og:image" content="https://elcronos.github.io/camilopestana.github.io/poolside/deck.jpg">
   <link rel="icon" type="image/svg+xml" href="mark.svg">
   <link rel="preload" href="deck.jpg" as="image" fetchpriority="high">
-  <link rel="stylesheet" href="page.css">
+  <link rel="stylesheet" href="page.css?v=2">
   <script defer src="restore.js"></script>
   <script defer src="restore-html.js"></script>
-  <script defer src="page.js"></script>
+  <script defer src="page.js?v=2"></script>
 </head>
 <body>
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -45,7 +45,7 @@
       <h1>Poolside</h1>
       <p class="stats">13.3 seconds of video <span>·</span> 2,307,836 Gaussians</p>
       <div class="actions">
-        <button class="primary" id="explore" aria-haspopup="dialog"><svg><use href="#i-cube"/></svg>Explore in 3D</button>
+        <button class="primary" id="explore" aria-haspopup="dialog"><svg><use href="#i-cube"/></svg>Walk the deck</button>
         <button class="glass" id="tour" aria-haspopup="dialog"><svg><use href="#i-play"/></svg>Play tour</button>
       </div>
     </div>
@@ -71,15 +71,7 @@
     <div id="wait" role="status">Opening 3D view…</div>
     <div id="stage"></div>
     <button class="close glass" aria-label="Close viewer" data-close><svg><use href="#i-close"/></svg></button>
-    <section id="scrub" hidden aria-label="Rendered views">
-      <div id="trackCaption">Rendered views <span>·</span> Drag to look around</div>
-      <div id="trackControls">
-        <button id="trackPlay">Tour</button>
-        <input type="range" min="0" max="494" step="1" value="205" id="trackRange" aria-label="Camera position">
-        <button id="trackDepth" aria-pressed="false">Depth</button>
-      </div>
-    </section>
-    <section id="fallback" hidden><h2>Try the rendered tour</h2><p>This browser couldn't load the WebGL 2 viewer. You can watch the full camera sweep as a video.</p><button class="primary" id="retryVideo">Play tour</button></section>
+    <section id="fallback" hidden><h2>Try the rendered tour</h2><p>This browser couldn’t load the interactive 3D scene. You can watch the full camera sweep as a video.</p><button class="primary" id="retryVideo">Play tour</button></section>
   </div>
 </dialog>
 <dialog class="panel" id="notes" aria-labelledby="notes-title">
@@ -89,9 +81,9 @@
   <p>Watch the edge of the wooden table as you shift the camera. It moves across the view faster than the palms behind it. That difference is called parallax.</p>
   <p>We tracked features across 41 views of a 13.3-second pan. Because the camera mostly turned in place, a depth model helped estimate how far away each surface was. The reconstruction uses 2,307,836 soft, coloured ellipsoids called Gaussians.</p>
   <p>The browser projects and blends them as you move. The interactive preview uses a lighter model for speed. The stills, tour and full downloads use all the Gaussians.</p>
-  <p>The scene is static. People and water stay still, and the view stays close to the original camera path. Depth is relative. Without WebGL 2 you can scrub through rendered colour and depth views instead.</p>
-  <div class="keys"><b>Inside the viewer</b><p>Drag to look around. Pinch or scroll to zoom. Use two fingers or Shift-drag to shift sideways. Switch to Depth to see near surfaces in gold and distant ones in blue.</p></div>
-  <button class="primary" id="notesExplore">Explore in 3D <svg><use href="#i-arrow"/></svg></button>
+  <p>You can take a few steps on the deck. The camera mostly turned in place, so the walk stops where the video runs out of detail. You may see softer edges near the table. People and water stay still.</p>
+  <div class="keys"><b>Inside the viewer</b><p>Use the left stick or W A S D to walk. Drag to look around, tap to step forward or pick a spot on the position map. Pinch or scroll to zoom. Switch to Depth to see near surfaces in gold and distant ones in blue.</p></div>
+  <button class="primary" id="notesExplore">Walk the deck <svg><use href="#i-arrow"/></svg></button>
 </dialog>
 <dialog class="panel" id="downloads" aria-labelledby="downloads-title">
   <button class="close" aria-label="Close downloads" data-close><svg><use href="#i-close"/></svg></button>
@@ -99,16 +91,16 @@
   <h2 id="downloads-title">Downloads</h2>
   <p>Keep a copy of the scene, open it offline or edit the Gaussians in your own project.</p>
   <div class="files">
-    <a href="Explore.html" download="Poolside-Preview.html"><div><strong>Interactive preview</strong><small>HTML · 16 MB · Mobile friendly</small></div><svg><use href="#i-download"/></svg></a>
+    <a href="Explore.html?v=2" download="Poolside-Walk.html"><div><strong>Offline walking viewer</strong><small>HTML · 16 MB · Mobile friendly</small></div><svg><use href="#i-download"/></svg></a>
     <a href="Poolside-Tour.mp4" download><div><strong>Rendered tour</strong><small>MP4 · 7.6 MB · 16.5 seconds</small></div><svg><use href="#i-download"/></svg></a>
-    <a href="video-to-splat.zip" download><div><strong>Video to Splat source</strong><small>ZIP · 3.5 MB · Python, C++ and agent skill</small></div><svg><use href="#i-download"/></svg></a>
-    <button data-file="html"><div><strong>Full offline viewer</strong><small>HTML · 74 MB · WebGL 2</small></div><svg><use href="#i-download"/></svg></button>
+    <a href="video-to-splat.zip?v=2" download><div><strong>Video to Splat source</strong><small>ZIP · 3.6 MB · Python, C++ and agent skill</small></div><svg><use href="#i-download"/></svg></a>
+    <button data-file="html"><div><strong>Original camera path</strong><small>Full offline HTML · 74 MB · WebGL 2</small></div><svg><use href="#i-download"/></svg></button>
     <button data-file="ply"><div><strong>Full Gaussian model</strong><small>PLY · 157 MB · Editable</small></div><svg><use href="#i-download"/></svg></button>
   </div>
   <div class="prepare"><p id="progressLabel" role="status">The two full files are built in your browser from a 78 MB archive. A desktop browser works best.</p>
   <progress max="1" value="0" id="progress" hidden></progress>
   <a class="primary" id="save" hidden>Save file</a></div>
 </dialog>
-<noscript>Open <a href="Explore.html">the standalone viewer</a> with JavaScript enabled, or <a href="Poolside-Tour.mp4">watch the tour</a>.</noscript>
+<noscript>Open <a href="Explore.html?v=2">the standalone viewer</a> with JavaScript enabled, or <a href="Poolside-Tour.mp4">watch the tour</a>.</noscript>
 </body>
 </html>
