@@ -50,11 +50,11 @@ body:has(dialog[open]){overflow:hidden}
 .close{position:absolute;right:24px;top:24px;height:40px;width:40px;z-index:5}
 .panel{border-radius:24px;background:#102b28;width:min(92%,520px);padding:38px;max-height:88dvh;box-shadow:0 20px 90px #0005}
 .panel .close{background:#ffffff10;top:20px;right:20px}
-.panel h2,#fallback h2{margin:28px 0 16px;font-size:clamp(36px,4vw,49px);letter-spacing:-.048em}
-.panel p,#fallback p{font-size:15px;line-height:1.55;color:#d6e2df;margin:0 0 13px}
+.panel h2{margin:28px 0 16px;font-size:clamp(36px,4vw,49px);letter-spacing:-.048em}
+.panel p{font-size:15px;line-height:1.55;color:#d6e2df;margin:0 0 13px}
 .keys{margin-top:20px;background:#061c1a80;padding:16px 18px;border-radius:14px;font-size:14px}
 .keys p{font-size:14px;margin:5px 0 0}
-.panel .primary,#fallback .primary{margin-top:22px;height:48px}
+.panel .primary{margin-top:22px;height:48px}
 .files{margin:20px 0}
 .files a,.files button{width:100%;text-align:left;justify-content:space-between;padding:16px 4px;border-top:1px solid #ffffff24;border-radius:0}
 .files>:last-child{border-bottom:1px solid #ffffff24}
@@ -64,10 +64,7 @@ body:has(dialog[open]){overflow:hidden}
 .prepare p{font-size:13px;margin:0}
 #progress{width:100%;height:6px;accent-color:var(--mint)}
 #media{inset:0;position:fixed;width:100%;height:100%;max-width:none;max-height:none;background:#071817}
-.screen,#stage,#stage iframe,#stage video,#wait,#fallback{width:100%;height:100%;position:absolute;inset:0;border:0}
-#wait,#fallback{display:grid;place-content:center;justify-items:center}
-#wait{color:var(--mint)}
-#fallback{padding:30px;background:#071817;text-align:center}
+.screen,#stage,#stage video{width:100%;height:100%;position:absolute;inset:0;border:0}
 #stage video{object-fit:contain;background:black}
 #media .close{top:max(16px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right))}
 noscript{position:absolute;top:50%;padding:20px;background:#052420}

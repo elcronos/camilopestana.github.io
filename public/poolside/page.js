@@ -45,21 +45,11 @@ document.querySelectorAll('.panel').forEach(dialog=>{
 $('details').onclick=()=>$('notes').showModal();
 $('download').onclick=()=>$('downloads').showModal();
 const media=$('media'),stage=$('stage');
-let frame=null,deadline;
 function clearScreen(){
-  window.clearTimeout(deadline);
-  frame=null;
   stage.querySelector('video')?.pause();
   stage.replaceChildren();
-  $('wait').hidden=true;
-  $('fallback').hidden=true;
 }
 media.addEventListener('close',clearScreen);
-function fallback(){
-  clearScreen();
-  $('fallback').hidden=false;
-  $('retryVideo').focus();
-}
 function startTour(){
   clearScreen();
   const video=document.createElement('video');
@@ -74,36 +64,14 @@ function startTour(){
   stage.append(video);
   video.play().catch(()=>{video.controls=true});
 }
-$('retryVideo').onclick=$('tour').onclick=startTour;
-const params=new URLSearchParams(location.search);
+$('tour').onclick=startTour;
 function explore(){
-  clearScreen();
-  $('wait').hidden=false;
-  media.showModal();
-  frame=document.createElement('iframe');
-  frame.title='Poolside · Walk the deck';
-  frame.allowFullscreen=true;
-  const scene=new URLSearchParams({walk:'2',view:previews[selected].dataset.key});
-  if(params.get('cpu')==='1')scene.set('cpu','1');
-  frame.src='Explore.html?'+scene;
-  frame.onerror=fallback;
-  stage.append(frame);
-  deadline=window.setTimeout(fallback,75000);
+  const scene=new URLSearchParams({v:'3',view:previews[selected].dataset.key});
+  if(new URLSearchParams(location.search).get('cpu')==='1')scene.set('cpu','1');
+  location.assign('Explore.html?'+scene);
 }
 $('notesExplore').onclick=()=>{$('notes').close();explore()};
 $('explore').onclick=explore;
-window.addEventListener('message',event=>{
-  if(!frame || frame.contentWindow!==event.source || event.origin!==location.origin)return;
-  switch(event.data){
-    case 'poolside:ready':
-      window.clearTimeout(deadline);
-      $('wait').hidden=true;
-      frame.focus();
-      break;
-    case 'poolside:close':media.close();break;
-    case 'poolside:error':fallback();break;
-  }
-});
 const fullFiles=[...document.querySelectorAll('[data-file]')];
 let model,saveUrl,working=false,release;
 const update=(fraction,message)=>{
@@ -159,4 +127,3 @@ async function restore(ext){
   }
 }
 fullFiles.forEach(button=>button.onclick=()=>restore(button.dataset.file));
-if(params.has('walk') || location.hash==='#walk')explore();
