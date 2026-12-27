@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><link rel="preload" as="script" href="geo.js"><link rel="preload" as="script" href="guide.js"><link rel="preload" as="image" href="elev.webp"><link rel="preload" as="image" href="relief.webp">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#a8e2ed">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rove">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Rove · Lombok</title>
+<meta name="description" content="Explore Lombok and the Gili Islands with GPS audio stories in English and Spanish. Descubre Lombok con una audioguía en español.">
+<link rel="icon" href="./logo.svg"><link rel="apple-touch-icon" href="./apple.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="preload" href="./dm.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="./guide.css">
+</head>
+<body>
+<main>
+<section id="map" aria-label="Interactive map of Lombok">
+<canvas id="canvas" aria-label="Drag to explore, pinch or use the zoom controls"></canvas>
+<div id="pins"></div><div id="opening"><img width="45" height="45" src="logo.svg" alt="">Lombok…</div>
+<div class="mapTools" id="mapTools"></div>
+<span class="scale" id="scale"></span>
+<small class="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></small>
+</section>
+<header id="head"></header>
+<aside id="panel">
+<button id="grip" data-a="grip" aria-label="Resize guide panel"><span></span></button>
+<section id="view" aria-label="Guide"></section>
+<div id="mini"></div>
+<nav id="nav"></nav>
+</aside>
+</main>
+<dialog id="dialog"></dialog>
+<div id="snack" role="status"></div>
+<audio id="sound" playsinline preload="none"></audio>
+<script defer src="./icons.js"></script><script defer src="./stories.js"></script>
+<script defer src="./places.js"></script><script defer src="./geo.js"></script><script defer src="./route.js"></script>
+<script defer src="./scores.js"></script><script defer src="./vectors.js"></script><script defer src="./tracks.js"></script>
+<script defer src="./stories-es.js"></script><script defer src="./tracks-es.js"></script>
+<script defer src="./map.js"></script><script defer src="./guide.js"></script>
+</body></html>
