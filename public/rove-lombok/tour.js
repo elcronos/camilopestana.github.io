@@ -16,6 +16,14 @@ function save(k,v){try{localStorage.setItem('rove.'+k,JSON.stringify(v))}catch{t
 // Locale data is initialized before the map and first render.
 // Keep geographical identifiers and route objects stable across language changes.
 const lexicon = {
+ "New": "Nuevas",
+ "Population": "Población",
+ "City by the sea": "Ciudad junto al mar",
+ "Senggigi to Mataram": "De Senggigi a Mataram",
+ "Across Lombok": "De costa a costa",
+ "Senggigi to Kuta": "De Senggigi a Kuta",
+ "To the airport": "Al aeropuerto",
+ "Senggigi to Lombok Airport": "De Senggigi al aeropuerto",
  "Back": "Volver",
  "Remove bookmark": "Quitar de guardados",
  "Listen to ": "Escuchar ",
@@ -42,7 +50,6 @@ const lexicon = {
  "See all ": "Ver todo ",
  "Lombok is saved offline": "Lombok sin conexión",
  "Download Lombok": "Descargar Lombok",
- "Map, routes and all 42 audio stories": "Mapa, rutas y 42 historias en español",
  "Choose a starting point": "Elige el punto de partida",
  "Where to?": "¿A dónde vas?",
  "Reverse trip": "Invertir ruta",
@@ -74,7 +81,6 @@ const lexicon = {
  "Offline guide": "Guía sin conexión",
  "Saved on this device": "Guardado en este dispositivo",
  "Save all of Lombok": "Descargar todo Lombok",
- "Map and 42 stories · 11 MB": "Mapa y 42 historias · 10 MB",
  "Save story": "Guardar historia",
  "Audio position": "Posición del audio",
  "Playback speed": "Velocidad de reproducción",
@@ -146,15 +152,11 @@ const lexicon = {
  "Remove audio download": "Eliminar audios en español",
  "Resume download": "Reanudar descarga",
  "Download guide": "Descargar guía",
- "All 42 stories downloaded": "Ya tienes las 42 historias en español",
  "Map and routes cached. Keep the app open during your trip. External links still need a connection.": "Mapa y rutas guardados. Deja la aplicación abierta durante el viaje. Para abrir enlaces externos necesitas conexión.",
  "Keep this page open to use it without a signal. This browser may need a connection to reopen the app.": "Mantén esta página abierta para usarla sin señal. Es posible que necesites conexión para volver a abrirla.",
  "Download interrupted. Reconnect and resume to keep the stories already saved.": "Se interrumpió la descarga. Cuando tengas señal, reanúdala para aprovechar lo que ya guardaste.",
  "Check your connection and available storage, then try again.": "Revisa la conexión y el espacio disponible y vuelve a intentarlo.",
- "All 42 stories downloaded.": "Ya se descargaron las 42 historias.",
  "Unable to remove audio. Try again later.": "No se pudieron eliminar los audios. Inténtalo más tarde.",
- "All 42 stories saved": "42 historias guardadas",
- "Map and audio · 11 MB": "Mapa y audios · 10 MB",
  "Story interests": "Temas de interés",
  "All topics": "Todos los temas",
  "Add to Home Screen": "Agregar a inicio",
@@ -314,7 +316,7 @@ function setLanguage(next){
 
 const MapView=mapController();
 let page='home',tab='home',active=null,backPage='home',route=null,from=null,to=null,via=[],preset=-1,pickMode='',pickBack='',collapsed=false,filter='All',q='',saved=read('saved',[]),historyIds=read('recent',[]),speed=read('speed',1),recentTrips=read('trips',[]);
-let selected=null,playing=false,list=[],loopThrough=false,playKind='story',timer=0,job=0,moreSpeaking=false;
+let selected=null,playing=false,list=[],playlist=false,loopThrough=false,playKind='story',timer=0,job=0,moreSpeaking=false;
 let gps=null,gpsTime=0,tracking=false,watchId=null,heard=new Set(),liveRoute=null,auto=true,liveError='',lastVoice=0,lock=null,offline=false,progress=0,downloading=false;
 let timeout,prevPageScroll=0,blockedAuto=false;
 const samples=[
@@ -324,23 +326,46 @@ const samples=[
   {name:'First taste of Lombok',art:2,keys:['airport','kuta'],desc:'Airport to Kuta'},
   {name:'Rinjani’s northern slopes',art:1,keys:['bangsal','senaru'],desc:'Bangsal to Senaru'},
   {name:'The quiet southwest',art:0,keys:['lembar','sekotong','bangko-bangko'],desc:'Lembar to Desert Point'},
-  {name:'From Senggigi',art:0,keys:['senggigi','bangsal'],desc:'North to Bangsal'}
+  {name:'From Senggigi',art:0,keys:['senggigi','bangsal'],desc:'North to Bangsal'},
+  {name:'City by the sea',art:0,keys:['senggigi','mataram-city'],desc:'Senggigi to Mataram'},
+  {name:'Across Lombok',art:2,keys:['senggigi','kuta'],desc:'Senggigi to Kuta'},
+  {name:'To the airport',art:1,keys:['senggigi','airport'],desc:'Senggigi to Lombok Airport'}
 ];
 function sample(i){let obj=samples[i];if(!obj.data)obj.data=Nav.route(obj.keys.map(id=>byId[id]));return obj.data}
 const fmtTitle=s=>s.name.replace('Karang Taliwang, Mataram','Karang Taliwang').replace('West Nusa Tenggara Museum','West Nusa Tenggara Museum');
 const normalize=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const fresh = new Set(LOMBOK_UPDATE.stories);
+const inTopic=(s,topic)=>topic==='All'||s.category===topic||(topic==='New'&&fresh.has(s))||(topic==='Population'&&!!s.population);
+function people(s){
+ if(!s.population)return '';
+ const [count,year,en,es]=s.population;
+ const n=count.toLocaleString(tr('en-US','es-CO'));
+ return tr(en+' · '+n+' residents · '+year,es+' · '+n+' habitantes · '+year)
+}
 function similar(s){
   function cos(a,b){let d=0,l=0,m=0;for(let i=0;i<a.length;i++){d+=a[i]*b[i];l+=a[i]**2;m+=b[i]**2}return d/Math.sqrt(l*m)}
-  return stories.filter(x=>x!==s).map(x=>[x,cos(VECTORS[s.id],VECTORS[x.id])]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0])
+  // Use semantic matches when available, and location and subject for every story.
+  function related(x){
+    const km=Nav.dist(Nav.xy(s),Nav.xy(x))/1000;
+    const topic=s.category===x.category ? .17:0;
+    const local=.48/(1+km/6);
+    const population=s.population&&x.population ? .19:0;
+    const semantic=VECTORS[s.id]&&VECTORS[x.id]?cos(VECTORS[s.id],VECTORS[x.id]):0;
+    return Math.max(semantic,topic+local+population)
+  }
+  return stories.filter(x=>x!==s).map(x=>[x,related(x)]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0])
 }
 function results(query,cat='All'){
-  const term=normalize(query),pool=stories.filter(s=>cat==='All'||s.category===cat);
+  const term=normalize(query),pool=stories.filter(s=>inTopic(s,cat));
   if(!term)return pool;
   const words=term.split(' '),concept=spanishConcepts[term]||term, keys=Object.hasOwn(QUERY_SCORES,concept)?[concept]:words.map(w=>spanishConcepts[w]||w).filter(w=>Object.hasOwn(QUERY_SCORES,w)&&w.length>2);
   return pool.map(s=>{
-    const name=normalize(s.name),match=normalize([s.title,t(s.category),s.story,s.more,englishStories[s.id].name,ES_STORIES[s.id].name].join(' '));
-    const score=keys.reduce((a,k)=>a+QUERY_SCORES[k][QUERY_IDS.indexOf(s.id)],0)/(127*(keys.length||1));
-    const boost=(name.includes(term)||normalize(englishStories[s.id].name).includes(term)||normalize(ES_STORIES[s.id].name).includes(term))?4:normalize(s.title).includes(term)?3:match.includes(term)&&term.length>=3?2:words.every(w=>match.includes(w)&&w.length>2)?1:0;
+    const name=normalize(s.name),match=normalize([s.title,t(s.category),s.story,englishStories[s.id].name,ES_STORIES[s.id].name,
+      s.population?'population residents inhabitants población habitantes personas '+people(s):'',
+      fresh.has(s)?[englishStories[s.id].title,ES_STORIES[s.id].title,englishStories[s.id].story,ES_STORIES[s.id].story].join(' '):''].join(' '));
+    const index=QUERY_IDS.indexOf(s.id);
+    const score=index<0?0:keys.reduce((a,k)=>a+QUERY_SCORES[k][index],0)/(127*(keys.length||1));
+    const boost=(name.includes(term)||normalize(englishStories[s.id].name).includes(term)||normalize(ES_STORIES[s.id].name).includes(term))?4:normalize(s.title).includes(term)?3:match.includes(term)&&term.length>=3?2:words.every(w=>match.includes(w)&&w.length>2)?1:term.length>2&&normalize(s.more).includes(term) ? .32:0;
     return {s,score:score+boost}
   }).filter(e=>e.score>=.30).sort((a,b)=>b.score-a.score).map(x=>x.s);
 }
@@ -354,7 +379,7 @@ function driveCard(i){
   ${btn('sample',`<strong>${t(s.name)}</strong><span class="sub">${t(s.desc)} · ${r.stops.length} ${tr("stories","historias")}</span>`,'driveMain',i)}
   ${ib('demo','play',tr('Play '+s.name+' preview','Escuchar «'+t(s.name)+'»'),'playIcon',i)}</div>`
 }
-const displayOrder=['senggigi','sade','gili-meno','kuta','tetebatu','batu-bolong','nipah','sembalun','taliwang','airport','ampenan','bangsal','praya','gili-trawangan','islamic-center','aik-berik','sukarara','gerupuk','senggigi'];
+const displayOrder=['senggigi','senggigi-village','mangsit','mataram-city','kerandangan','sade','gili-meno','kuta','tetebatu','batu-bolong','nipah','sembalun','taliwang','airport','ampenan','bangsal','praya','gili-trawangan','islamic-center','aik-berik','sukarara','gerupuk','senggigi'];
 const ordered=[...new Set(displayOrder.map(id=>byId[id]).concat(stories))];
 const distance=s=>gps?Nav.dist(gps,Nav.xy(s)):Infinity;
 const nearby=()=>stories.slice().sort((a,b)=>distance(a)-distance(b));
@@ -363,13 +388,13 @@ function storyRow(s,sub='',right='playOne'){
   return `<div class="story">${btn('story',`<span class="pic">${art(s)}<span class="flag">${time(Math.round(TRACKS[s.id]))}</span></span><span class="grow"><b>${esc(fmtTitle(s))}</b><small>${esc(sub||s.title)}</small></span>`,'storyBtn',s.id)}
   ${right==='remove'?ib('save','bookmark',t('Remove bookmark'),'savedIcon',s.id):ib(right,now?'pause':'play',now?t('Pause'):t('Listen to ')+s.name,now?'playIcon playing':'playIcon',s.id)}</div>`
 }
-function rows(items,options={}){return `<div class="tiles">${items.map(s=>storyRow(s,options.distance?tr(km(distance(s))+' away','A '+km(distance(s)))+' · '+t(s.category):'',options.remove?'remove':'playOne')).join('')}</div>`}
+function rows(items,options={}){return `<div class="tiles">${items.map(s=>storyRow(s,options.distance?tr(km(distance(s))+' away','A '+km(distance(s)))+' · '+t(s.category):options.population?people(s):'',options.remove?'remove':'playOne')).join('')}</div>`}
 function empty(ic,label,msg,button=''){return `<div class="empty">${icon(ic)}<h3>${esc(label)}</h3><p class="note">${esc(msg)}</p>${button}</div>`}
 function setting(a,ic,name,sub='',val='',extra=''){
   return btn(a,`<span class="ic">${icon(ic)}</span><span class="grow"><b>${esc(name)}</b>${sub?'<small>'+esc(sub)+'</small>':''}</span>${icon('chevron-right')}`,'setting '+extra,val)
 }
 function searchbar(id,placeholder,value=''){return `<label class="search">${icon('search')}<input type="search" autocomplete="off" spellcheck="false" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}" id="${id}" value="${esc(value)}"></label>`}
-function filters(){return `<div class="chips">${['All','Nature','Culture','Food','History'].map(f=>btn('filter',(f==='All'?'':icon(tagColor[f]))+t(f),'chip '+(filter===f?'active':''),f)).join('')}</div>`}
+function filters(){return `<div class="chips">${['All','New','Population','Nature','Culture','Food','History'].map(f=>btn('filter',(f==='All'?'':icon(tagColor[f]||({New:'sparkles',Population:'map-pinned'})[f]))+t(f),'chip '+(filter===f?'active':''),f)).join('')}</div>`}
 function head(){
   $('head').innerHTML=`<button class="brand" data-a="home" aria-label="${t("Rove home")}"><img src="logo.svg" alt=""><strong>Rove</strong><span class="region">Lombok</span></button><div class="row tools">${btn('language',icon('globe')+'<span>'+lang.toUpperCase()+'</span>','ic langBtn','',tr('Language · Español','Idioma · English'))}${ib('offline',offline?'circle-check':'download',offline?t('Offline guide ready'):t('Download offline guide'),offline?'ready':'')}${ib('settings','sliders-horizontal',t('Settings'))}</div>`;
 }
@@ -383,8 +408,9 @@ function homePage(){
   return wrap(`${btn('destination',icon('search')+t('Where are you going?')+`<span class="right">${icon('route')}</span>`,'search')}
    ${tracking?btn('livePage',icon('audio-lines')+t('Return to live guide'),'primary liveCTA'):btn('live',icon('audio-lines')+t('Start live guide'),'primary liveCTA')}
    ${section(t('Featured drive'),driveCard(6),btn('plan',t('All routes ')+icon('chevron-right'),'textBtn'))}
+   ${setting('filter','list-music',tr(fresh.size+' new stories',fresh.size+' historias nuevas'),tr('People, wildlife and local legends','Población, fauna y leyendas locales'),'New','newStories')}
    ${section(gps?t('Nearby stories'):saved.length?t('Picked for you'):t('Island stories'),rows(choice,{distance:!!gps}),btn('browse',t('See all ')+icon('chevron-right'),'textBtn'))}
-   ${setting('offline',offline?'circle-check':'download',offline?t('Lombok is saved offline'):t('Download Lombok'),t('Map, routes and all 42 audio stories'))}
+   ${setting('offline',offline?'circle-check':'download',offline?t('Lombok is saved offline'):t('Download Lombok'),tr('Map, routes and '+stories.length+' audio stories','Mapa, rutas y '+stories.length+' historias en español'))}
   `)
 }
 function pointName(v){
@@ -402,7 +428,7 @@ function renderPlan(){
   let recent=recentTrips.filter(ids=>ids.every(id=>records[id])).slice(0,3);
   return wrap(`${big(t('Plan a drive'))}${controls}<div id="planFeedback"></div>
    ${recent.length?section(t('Recent drives'),recent.map(([a,b])=>setting('recentTrip','history',records[a].name,`${tr("To","Hasta")} ${records[b].name}`,a+'|'+b)).join('')):''}
-   ${section(t('Featured drives'),[6,0,1,2,3,4,5].map(i=>driveCard(i)).join(''))}`)
+   ${section(t('Featured drives'),[6,7,8,9,0,1,2,3,4,5].map(i=>driveCard(i)).join(''))}`)
 }
 function tripStats(r){return `<div class="routeInfo"><span>${icon('route')}~${km(r.total)}</span><span>${icon('headphones')}${r.stops.length} ${r.stops.length===1?tr('story','historia'):tr('stories','historias')}</span><span>${icon('clock-3')}${time(Math.round(r.stops.reduce((t,v)=>t+TRACKS[v.s.id],0)))} ${tr("audio","de audio")}</span></div>`}
 function mapsLink(r){
@@ -422,13 +448,20 @@ function tripPage(){
     <p class="note">${tr("This is a guide to nearby stories. For directions, open a navigation app. Waze uses only the destination and may choose a different route.","Esta guía te muestra historias cercanas. Para las indicaciones, abre una app de navegación. Waze solo recibe el destino y puede elegir otra ruta.")}</p>${mapsLink(r)}`)
 }
 function browsePage(){return wrap(`${big(t('Island stories'))}${searchbar('searchStories',t('Search places, food, legends…'),q)}<div style="margin:10px 0">${filters()}</div><div id="storyResults">${browseList()}</div>`)}
+function collectionItems(){
+  if(q||filter==='New'||filter==='Population')return results(q,filter);
+  return ordered.filter(s=>inTopic(s,filter))
+}
 function browseList(){
-  let res=q?results(q,filter):ordered.filter(s=>filter==='All'||s.category===filter);
-  return res.length?`<div class="sectionHead"><span class="small">${res.length} ${res.length===1?tr('story','historia'):tr('stories','historias')}</span>${q?btn('resetSearch',t('Clear search'),'textBtn'):btn('shuffle',icon('shuffle')+t(' Surprise me'),'textBtn')}</div>${rows(res)}`:empty('search',t('No stories found'),t('Try “waterfalls”, “Sasak” or “sea turtles”.'),btn('resetSearch',t('Clear filters'),'secondary'))
+  let res=collectionItems();
+  const duration=time(Math.round(res.reduce((n,s)=>n+TRACKS[s.id],0)));
+  const actions=res.length>1?btn('playList',icon('play')+tr('Play all','Escuchar todo')+' · '+duration,'secondary listenAll'):'';
+  const clear=q?btn('resetSearch',t('Clear search'),'textBtn'):btn('shuffle',icon('shuffle')+t(' Surprise me'),'textBtn');
+  return res.length?`<div class="sectionHead"><span class="small">${res.length} ${res.length===1?tr('story','historia'):tr('stories','historias')}</span>${clear}</div>${actions}${rows(res,{population:filter==='Population'})}`:empty('search',t('No stories found'),t('Try “waterfalls”, “Sasak” or “sea turtles”.'),btn('resetSearch',t('Clear filters'),'secondary'))
 }
 function savedPage(){
  const fav=saved.map(id=>byId[id]).filter(Boolean),recent=historyIds.map(id=>byId[id]).filter(Boolean);
- return wrap(`${big(t('Saved stories'))}${fav.length?rows(fav,{remove:true}):empty('bookmark',t('Keep a story for later'),t('Tap the bookmark on a story to save it on this device.'),btn('browse',t('Browse stories'),'secondary'))}${recent.length?section(t('Recently played'),rows(recent.slice(0,5))):''}${section(t('Offline guide'),setting('offline',offline?'circle-check':'download',offline?t('Saved on this device'):t('Save all of Lombok'),t('Map and 42 stories · 11 MB')))}`)
+ return wrap(`${big(t('Saved stories'))}${fav.length?rows(fav,{remove:true}):empty('bookmark',t('Keep a story for later'),t('Tap the bookmark on a story to save it on this device.'),btn('browse',t('Browse stories'),'secondary'))}${recent.length?section(t('Recently played'),rows(recent.slice(0,5))):''}${section(t('Offline guide'),setting('offline',offline?'circle-check':'download',offline?t('Saved on this device'):t('Save all of Lombok'),tr('Map and '+stories.length+' stories','Mapa y '+stories.length+' historias')+' · '+packSize()))}`)
 }
 function saveButton(s){return ib('save','bookmark',saved.includes(s.id)?t('Remove bookmark'):t('Save story'),saved.includes(s.id)?'savedIcon':'',s.id)}
 function trackControls(s){
@@ -441,12 +474,13 @@ function trackControls(s){
 function storyPage(){
  const s=active;
  const queue=loopThrough&&list.includes(s);
- return wrap(`${topbar(queue?`${tr('Drive preview','Recorrido')} · ${list.indexOf(s)+1} ${tr('of','de')} ${list.length}`:t(s.category),saveButton(s))}
+ return wrap(`${topbar(queue?`${playlist?tr('Playlist','Lista'):tr('Drive preview','Recorrido')} · ${list.indexOf(s)+1} ${tr('of','de')} ${list.length}`:t(s.category),saveButton(s))}
   <img class="titleArt" src="art/${s.art}.webp" alt="" style="object-position:center 51%">
   <div class="meta">${icon('map-pin')}${esc(s.name)}${gps?tr(' · '+km(distance(s))+' away',' · A '+km(distance(s))):''}</div>
   <h1 class="trackTitle">${esc(s.title)}</h1>
+  ${s.population?'<div class="population">'+esc(people(s))+'</div>':''}
   ${trackControls(s)}
-  ${queue?btn('exitPreview',t('End preview'),'secondary'):''}
+  ${queue?btn('exitPreview',playlist?tr('End playlist','Terminar lista'):t('End preview'),'secondary'):''}
   <details id="readStory"><summary>${tr("Read the story","Leer la historia")} ${icon('chevron-down')}</summary><p>${esc(s.story)}</p><p><a href="${esc(s.source)}" target="_blank" rel="noopener">${tr("Source","Fuente")} · ${esc(new URL(s.source).hostname.replace('www.',''))} ${icon('external-link')}</a></p></details>
   <details id="readMore"><summary>${tr("Tell me more","Cuéntame más")} ${icon('chevron-down')}</summary><p>${esc(s.more)}</p><div class="row spread">${'speechSynthesis' in window?btn('moreAudio',icon('volume-2')+t('Listen'),'textBtn'):''}<a target="_blank" rel="noopener" href="${esc(s.source)}">${tr("Source","Fuente")}</a></div></details>
   ${s.island?btn('live',icon('audio-lines')+t('Explore with GPS'),'secondary'):btn('toThis',icon('route')+t('Plan a drive here'),'secondary',s.id)}
@@ -461,7 +495,7 @@ function livePage(){
  <div id="closeby">${candidates.length?section(gps?t('Nearest stories'):t('On your route'),rows(candidates,{distance:!!gps})):''}</div>
  <p class="hint">${icon('info')}${tr("Keep Rove open and your screen on for GPS triggers. Your location stays on this device.","Mantén Rove abierto y la pantalla encendida para que el GPS active las historias. Tu ubicación se queda en este dispositivo.")}</p>`)
 }
-function liveNow(){return selected?`<div class="section">${storyRow(selected,selected.title,'playOne')}${trackControls(selected)}</div>`:''}
+function liveNow(){return selected?`<div class="section">${storyRow(selected,people(selected)||selected.title,'playOne')}${trackControls(selected)}</div>`:''}
 function pickPage(){return wrap(`<div class="row spread"><h2>${pickMode==='from'?t('Starting point'):t('Destination')}</h2>${btn('cancelPick',t('Cancel'),'textBtn')}</div><p class="note" style="margin:4px 0 10px">${tr("Move the map to place the centre marker.","Mueve el mapa para ubicar el marcador central.")}</p>${btn('confirmPin',icon('map-pin')+t('Use this point'),'primary')}`)}
 function mini(){
  let html='';
@@ -472,7 +506,7 @@ function mini(){
 function syncMap(){
  if(page==='pick'){MapView.redraw();return}
  if(page==='browse'){MapView.set('all',{scope:new Set(results(q,filter).map(s=>s.id))});return}
- if(page==='trip'||(page==='story'&&loopThrough&&route))MapView.set('route',{route,selected:page==='story'?active?.id:''});
+ if(page==='trip'||(page==='story'&&loopThrough&&!playlist&&route))MapView.set('route',{route,selected:page==='story'?active?.id:''});
  else if(page==='story')MapView.set('point',{active});
  else if(page==='live'&&gps)MapView.set('gps',{route:liveRoute});
  else if(page==='live'&&liveRoute)MapView.set('route',{route:liveRoute});
@@ -483,6 +517,13 @@ function render({keepMap=false,scroll=0,keepSize=false}={}){
  if(!keepSize){collapsed=false;main.dataset.size=({home:'home',story:'half',trip:'half',live:'half',plan:'half',browse:'full',bookmarks:'full',pick:'pick'})[page]}
  view.innerHTML=({home:homePage,plan:renderPlan,trip:tripPage,story:storyPage,live:livePage,pick:pickPage,browse:browsePage,bookmarks:savedPage})[page]();
  view.scrollTop=scroll;head();nav();mini();
+ if(page==='browse'){
+   const chosen=view.querySelector('.chips .active');
+   if(chosen?.parentElement){
+     const strip=chosen.parentElement;
+     strip.scrollLeft=Math.max(0,chosen.offsetLeft-strip.offsetLeft-(strip.clientWidth-chosen.offsetWidth)/2);
+   }
+ }
  if(!keepMap)syncMap();
  if(page==='live')updateLive();
 }
@@ -525,9 +566,14 @@ function calculate(){
 function placeList(query){
  const term=normalize(query);
  const hot=['senggigi','p0','airport','kuta','bangsal','sembalun','tetebatu','selong-belanak','sade','tanjung-aan','ampenan','praya','bayan'].map(x=>records[x]);
+ const used=new Set();
  const hits=term?all.filter(s=>!s.island&&normalize([s.name,s.id,englishStories[s.id]?.name,ES_STORIES[s.id]?.name].join(' ')).includes(term)).sort((a,b)=>{
    const rank=s=>s.id===term?0:normalize(s.name)===term?1:normalize(s.name).startsWith(term)?2:3;
    return rank(a)-rank(b)
+ }).filter(s=>{
+   const key=s.lng+','+s.lat;
+   if(used.has(key))return false;
+   used.add(key);return true
  }).slice(0,40):hot;
  const pinned=!term?setting('myLocation','locate-fixed',t('My location'),t('Use your phone’s GPS'))+setting('dropPin','map-pin-plus',t('Choose on map')):'';
  return pinned+(hits.length?hits.map(s=>setting('setPlace',s.type==='Hotel'?'map-pin':s.id==='airport'?'plane':'map-pin',s.name,s.type?t(s.type):t(s.category)+tr(' · Audio story',' · Audioguía'),s.id)).join(''):empty('map-pin',t('No matching mainland places'),t('Try a nearby village or place the point on the map. Use the live guide on the Gilis.'),btn('dropPin',t('Choose on map'),'secondary')))
@@ -597,7 +643,7 @@ function loadTrack(s){
 function play(s,kind='story',resume=false){
  if(!s)return;
  cancelAdvance();endMore();let id=job;playKind=kind;blockedAuto=false;
- if(kind!=='preview')loopThrough=false;
+ if(kind!=='preview'){loopThrough=false;playlist=false}
  if(!resume||selected!==s||audio.error)loadTrack(s);
  if(audio.ended)audio.currentTime=0;
  audio.playbackRate=speed;playing=true;
@@ -620,10 +666,17 @@ function toggle(s=selected){
  if(selected===s&&playing){pause();if(tracking){auto=false;if(page==='live')render({keepMap:true,keepSize:true,scroll:view.scrollTop})}return}
  if(selected!==s){list=[s,...similar(s)];play(s)}else play(s,playKind,true)
 }
+function playCollection(){
+ const queue=collectionItems();
+ if(!queue.length)return;
+ if(tracking)stopTracking();
+ list=queue;loopThrough=true;playlist=true;
+ play(list[0],'preview');showStory(list[0])
+}
 function launchPreview(at=0){
  if(!route?.stops.length)return;
  if(tracking)stopTracking();
- list=route.stops.map(v=>v.s);loopThrough=true;
+ playlist=false;list=route.stops.map(v=>v.s);loopThrough=true;
  let s=list[at]||list[0];play(s,'preview');showStory(s);
 }
 function step(delta){
@@ -647,7 +700,7 @@ audio.addEventListener('ended',()=>{
   const i=list.indexOf(selected);
   if(i>=0&&i<list.length-1){
    const id=job;timer=setTimeout(()=>{if(id!==job)return;const next=list[i+1];play(next,'preview');if(page==='story')showStory(next)},850)
-  }else{loopThrough=false;toast(t('You’ve reached the end of the drive.'));if(page==='story')render({keepSize:true})}
+  }else{loopThrough=false;toast(playlist?tr('Playlist finished','Fin de la lista'):t('You’ve reached the end of the drive.'));if(page==='story')render({keepSize:true})}
  }else if(tracking)setTimeout(checkGPS,5000)
 });
 function mediaKeys(){
@@ -673,7 +726,7 @@ function getLocation(choose){
 let currentAccuracy=0,liveStarted=0,interests=read('interests',[]),liveId=0;
 function checkGPS(){
  if(!tracking||!auto||!gps||playing||moreSpeaking||blockedAuto||liveError||Date.now()-lastVoice<4200||Date.now()-gpsTime>60000||currentAccuracy>1000)return;
- const gets=nearby().filter(s=>!heard.has(s.id)&&distance(s)<=s.radius&&currentAccuracy<=Math.max(s.radius*.9,200)&&(!interests.length||interests.includes(s.category)));
+ const gets=nearby().filter(s=>!heard.has(s.id)&&distance(s)<=s.radius&&currentAccuracy<=Math.max(s.radius*.9,200)&&(!interests.length||interests.some(topic=>inTopic(s,topic))));
  if(!gets.length)return;
  const s=gets[0];list=nearby();play(s,'gps');MapView.spot(s.id)
 }
@@ -724,10 +777,12 @@ function liveOptions(useRoute=false,edit=false){
   ${!edit?btn('tryDemo',t('Listen to a drive preview'),'textBtn',specific?'trip':0):''}</div>`);drawPrefs()
 }
 function drawPrefs(){
- $('prefs').innerHTML=`<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:10px">${['All',...Object.keys(tagColor)].map(k=>btn('pref',t(k),'chip '+((k==='All'?!interests.length:interests.includes(k))?'active':''),k)).join('')}</div>`;
+ $('prefs').innerHTML=`<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:10px">${['All','New','Population',...Object.keys(tagColor)].map(k=>btn('pref',t(k),'chip '+((k==='All'?!interests.length:interests.includes(k))?'active':''),k)).join('')}</div>`;
 }
 
 
+const packSize=()=>LOMBOK_UPDATE.downloadMB[lang]+' MB';
+const completeLabel=()=>tr('All '+stories.length+' stories saved','Ya tienes las '+stories.length+' historias');
 const mediaCache=()=>tr('rove.lombok.2.audio','rove.lombok.es.1.audio');
 const swOK='serviceWorker' in navigator && window.isSecureContext;
 let caching=null,swReady=false,downloadError='',buffered=new Map();
@@ -735,7 +790,7 @@ let cacheEpoch=0;
 async function bootOffline(){
  const epoch=++cacheEpoch;
  try{
-  if(swOK&&!swReady)navigator.serviceWorker.register('./sw.js',{scope:'./'}).then(()=>navigator.serviceWorker.ready).then(()=>{swReady=true;if($('offlineStatus'))updateOffline()}).catch(()=>{});
+  if(swOK&&!swReady)navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{swReady=true;if($('offlineStatus'))updateOffline()}).catch(()=>{});
   if(!window.caches)return;
   const cache=await caches.open(mediaCache());
   if(epoch!==cacheEpoch)return;
@@ -754,14 +809,16 @@ async function bootOffline(){
  }catch{}
 }
 function offlinePanel(){
- modal(t('Offline guide'),`<div class="col"><img class="routeBanner" src="art/cover1.webp" style="margin:0" alt=""><div><h2>${tr("Lombok & the Gilis","Lombok y las islas Gili")}</h2><p class="note">${tr("42 English stories · Island map · Road routes","42 historias en español · Mapa · Rutas")}<br>${tr("About 11 MB in total","Unos 10 MB en total")}</p></div><div id="offlineStatus"></div><p class="note">${tr('This download includes English audio. To save Spanish too, switch languages and download again.','Esta descarga incluye los audios en español. Para guardar también los de inglés, cambia de idioma y descarga de nuevo.')}</p>
+ modal(t('Offline guide'),`<div class="col"><img class="routeBanner" src="art/cover1.webp" style="margin:0" alt=""><div><h2>${tr("Lombok & the Gilis","Lombok y las islas Gili")}</h2><p class="note">${stories.length+tr(" English stories · Island map · Road routes"," historias en español · Mapa · Rutas")}<br>${tr('About '+packSize()+' in total','Unos '+packSize()+' en total')}</p></div><div id="offlineStatus"></div><p class="note">${tr('This download includes English audio. To save Spanish too, switch languages and download again.','Esta descarga incluye los audios en español. Para guardar también los de inglés, cambia de idioma y descarga de nuevo.')}</p>
  <p class="note">${tr("On iPhone, use Share and Add to Home Screen in Safari. Open Rove from that icon before downloading. A private sign-in or clearing browser storage can require a connection again.","En el iPhone, abre Safari, toca Compartir y elige Agregar a inicio. Abre Rove desde el nuevo ícono antes de descargar la guía. Si debes iniciar sesión de nuevo o borras los datos del navegador, necesitarás conexión.")}</p></div>`);updateOffline()
 }
 function updateOffline(){
  const em=$('offlineStatus');if(!em)return;
- let button=downloading?'':offline?btn('removeCache',t('Remove audio download'),'secondary'):btn('download',icon('download')+(progress?t('Resume download'):t('Download guide')),'primary');
- em.innerHTML=`<div class="downBox">${icon(offline?'circle-check':downloading?'cloud-download':'headphones')}${offline?t('All 42 stories downloaded'):`${progress} ${tr('of','de')} ${stories.length} ${tr('saved','guardadas')}`}</div>
- <progress max="42" value="${progress}"></progress>
+ const missing=stories.length-progress;
+ const action=progress?tr('Download '+missing+' remaining',missing===1?'Descargar la última historia':'Descargar las '+missing+' restantes'):t('Download guide');
+ let button=downloading?'':offline?btn('removeCache',t('Remove audio download'),'secondary'):btn('download',icon('download')+action,'primary');
+ em.innerHTML=`<div class="downBox">${icon(offline?'circle-check':downloading?'cloud-download':'headphones')}${offline?completeLabel():`${progress} ${tr('of','de')} ${stories.length} ${tr('saved','guardadas')}`}</div>
+ <progress max="${stories.length}" value="${progress}"></progress>
  ${downloadError?`<p class="hint issue">${esc(downloadError)}</p>`:''}<div style="height:12px"></div>${button}
  <p class="hint">${icon('info')}${swReady&&navigator.serviceWorker.controller?t('Map and routes cached. Keep the app open during your trip. External links still need a connection.'):t('Keep this page open to use it without a signal. This browser may need a connection to reopen the app.')}</p>`
 }
@@ -776,14 +833,23 @@ async function download(){
     let s=stories[index++],key=audioPath(s.id);
     try{
      if(!buffered.has(s.id)){
-      let res=await caching?.match(key);
-      if(!res){
-       res=await fetch(key,{cache:'no-cache',signal:AbortSignal.timeout(45000)});
-       if(!res.ok||res.status!==200||res.headers.get('content-type')?.includes('html'))throw Error('missing audio');
-       if(caching)await caching.put(key,res.clone());
+      let audioBlob;
+      for(let attempt=0;attempt<3;attempt++){
+       try{
+        const cached=attempt===0&&await caching?.match(key);
+        const res=cached||await fetch(key,{cache:'no-cache',signal:AbortSignal.timeout(30000)});
+        if(!res.ok||res.status!==200||res.headers.get('content-type')?.includes('html'))throw Error('missing audio');
+        const clone=!cached&&caching?res.clone():null;
+        audioBlob=await res.blob();
+        if(audioBlob.size<15000){await caching?.delete(key);throw Error('incomplete')}
+        if(clone)await caching.put(key,clone);
+        break
+       }catch(error){
+        if(attempt===2||navigator.onLine===false||error.name==='QuotaExceededError')throw error;
+        await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)))
+       }
       }
-      let b=await res.blob();if(b.size<15000){await caching?.delete(key);throw Error('incomplete')}
-      buffered.set(s.id,URL.createObjectURL(b));
+      buffered.set(s.id,URL.createObjectURL(audioBlob));
      }
      progress++;updateOffline()
     }catch{downloadError=t('Download interrupted. Reconnect and resume to keep the stories already saved.')}
@@ -792,7 +858,7 @@ async function download(){
   await Promise.all([take(),take(),take()]);
   offline=progress===stories.length;head();
  }catch{downloadError=t('Check your connection and available storage, then try again.')}
- downloading=false;updateOffline();if(offline&&!dialog.open)toast(t('All 42 stories downloaded.'));if(['home','bookmarks'].includes(page))render({keepSize:true,keepMap:true,scroll:view.scrollTop})
+ downloading=false;updateOffline();if(offline&&!dialog.open)toast(completeLabel());if(['home','bookmarks'].includes(page))render({keepSize:true,keepMap:true,scroll:view.scrollTop})
 }
 async function removeDownload(){
  try{++cacheEpoch;if(window.caches)await caches.delete(mediaCache());caching=null;for(const [,url] of buffered)URL.revokeObjectURL(url);buffered.clear();progress=0;offline=false;head();updateOffline();if(['home','bookmarks'].includes(page))render({keepSize:true,keepMap:true,scroll:view.scrollTop})}catch{toast(t('Unable to remove audio. Try again later.'))}
@@ -801,12 +867,12 @@ function settings(){
  modal(t('Settings'),`<div class="col">
  ${setting('language','globe',tr('Language · Idioma','Idioma · Language'),languageName())}
  <div><h3>${tr("Narration speed","Velocidad de narración")}</h3><div class="chips">${[.8,1,1.15,1.3].map(s=>btn('setSpeed',s+'×','chip '+(speed===s?'active':''),s)).join('')}</div></div>
- <div>${setting('offline','download',t('Offline guide'),offline?t('All 42 stories saved'):t('Map and audio · 11 MB'))}${setting('prefs','sliders-horizontal',t('Story interests'),interests.length?interests.map(t).join(', '):t('All topics'))}${setting('install','share',t('Add to Home Screen'),t('iPhone and Android'))}${setting('about','info',t('About Rove'),t('Sources, privacy and credits'))}</div>
+ <div>${setting('offline','download',t('Offline guide'),offline?completeLabel():tr('Map and audio','Mapa y audios')+' · '+packSize())}${setting('prefs','sliders-horizontal',t('Story interests'),interests.length?interests.map(t).join(', '):t('All topics'))}${setting('install','share',t('Add to Home Screen'),t('iPhone and Android'))}${setting('about','info',t('About Rove'),t('Sources, privacy and credits'))}</div>
  ${btn('clearRecent',t('Clear listening and route history'),'textBtn')}</div>`)
 }
 function about(){
  modal(t('About Rove'),`<div class="col"><p>${tr("Rove tells short stories about Lombok and the Gilis. Select a map pin or start the live guide. Use a navigation app for road directions.","Rove cuenta historias breves de Lombok y las islas Gili. Toca un punto del mapa o inicia la guía en vivo. Para las indicaciones de manejo, usa una app de navegación.")}</p>
- <h3>${tr("Stories and voices","Historias y voces")}</h3><p class="note">${tr("AI helped write these 42 stories in English and Spanish from linked sources and generated the voices and illustrations. Audio can vary slightly from the text, and local pronunciations may differ. Open “Read the story” to check a source. Follow-ups use your device’s voice. Search and related stories use offline matches from MiniLM.","Usamos IA para preparar estas 42 historias en español e inglés a partir de las fuentes citadas y para generar las voces e ilustraciones. El audio puede variar un poco respecto al texto, incluida la pronunciación de nombres locales. Abre «Leer la historia» para ver la fuente. «Cuéntame más» usa la voz de tu dispositivo. Las búsquedas y sugerencias usan MiniLM sin conexión.")}</p>
+ <h3>${tr("Stories and voices","Historias y voces")}</h3><p class="note">${tr("AI helped write these stories in English and Spanish from linked sources and generated the voices and illustrations. Some recordings are shorter than the written stories. Voices and local pronunciations can vary. Open “Read the story” to check a source. Follow-ups use your device’s voice. Search and suggestions use keywords, proximity and available offline MiniLM matches.","Usamos IA para preparar estas historias en español e inglés a partir de las fuentes citadas y para generar las voces e ilustraciones. Algunas grabaciones son más breves que el texto. Las voces y la pronunciación de los nombres locales pueden variar. Abre «Leer la historia» para ver la fuente. «Cuéntame más» usa la voz de tu dispositivo. Las búsquedas y sugerencias usan palabras clave, cercanía y coincidencias de MiniLM cuando están disponibles.")}</p>
  <h3>${tr("Location and privacy","Ubicación y privacidad")}</h3><p class="note">${tr("Your GPS position stays in this tab. Saved stories and recent trips stay in this browser. External maps open only by request and receive the selected route points or destination. Live playback works best with Rove visible.","Tu posición GPS se queda en esta pestaña. Las historias guardadas y las rutas recientes se conservan en este navegador. Si abres un mapa externo, recibirá los puntos de la ruta o el destino. La guía en vivo funciona mejor con Rove en pantalla.")}</p>
  <h3>${tr("Map credits","Créditos del mapa")}</h3><p class="note">${tr("Estimated routes omit traffic, closures, turn restrictions and ferries. Map and place data","Las rutas estimadas no tienen en cuenta el tráfico, los cierres, las restricciones de giro ni los ferris. Datos del mapa y de lugares")} © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${tr("OpenStreetMap contributors","colaboradores de OpenStreetMap")}</a>, ${tr("via Geofabrik","a través de Geofabrik")}. <a href="./geo.js" download>${tr("Road database","Red vial")}</a> ${tr("and <a href=\"./places.js\" download>places</a> under","y <a href=\"./places.js\" download>lugares</a> bajo")} <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>.</p>
  <p class="note">${tr("Mapzen terrain via AWS Open Data. SRTM and GMTED2010 courtesy of USGS. ETOPO1 from NOAA.","Relieve de Mapzen a través de AWS Open Data. SRTM y GMTED2010 del USGS. ETOPO1 de la NOAA.")} <a href="./lucide-license.txt" target="_blank">${tr("Lucide icons","Íconos de Lucide")}</a> · <a href="./font-license.txt" target="_blank">DM Sans</a> · <a href="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2" target="_blank" rel="noopener">MiniLM</a>.</p></div>`)
@@ -864,8 +930,9 @@ function handle(a,v){
  case 'editTrip':preset=-1;go('plan');break;
  case 'demo':newTrip(+v);launchPreview();break;
  case 'tryDemo':closeModal();if(v!=='trip')newTrip(6);launchPreview();break;
+ case 'playList':playCollection();break;
  case 'preview':launchPreview();break;
- case 'exitPreview':stop();go('trip');break;
+ case 'exitPreview':stop();go(playlist?'browse':'trip');break;
  case 'playTrip':if(playing&&selected?.id===v)pause();else launchPreview(route.stops.findIndex(x=>x.s.id===v));break;
  case 'playOne':if(selected?.id===v){toggle();break}list=[byId[v],...similar(byId[v])];play(byId[v]);break;
  case 'toggle':toggle();break;
@@ -887,7 +954,7 @@ function handle(a,v){
  case 'beginTrip':startTracking(route);break;
  case 'begin':startTracking(null);break;
  case 'retry':startTracking(liveRoute);break;
- case 'pref':interests=v==='All'?[]:interests.includes(v)?interests.filter(k=>k!==v):[...interests,v];if(interests.length===4)interests=[];save('interests',interests);drawPrefs();break;
+ case 'pref':interests=v==='All'?[]:interests.includes(v)?interests.filter(k=>k!==v):[...interests,v];if(Object.keys(tagColor).every(k=>interests.includes(k)))interests=[];save('interests',interests);drawPrefs();break;
  case 'applyPrefs':closeModal();checkGPS();break;
  case 'prefs':liveOptions(false,true);break;
  case 'auto':auto=!auto;if(!auto)pause();else if(selected&&audio.paused&&!audio.ended)play(selected,playKind,true);else{blockedAuto=false;checkGPS()}
@@ -918,5 +985,9 @@ document.addEventListener('input',e=>{
  }
 });
 window.addEventListener('offline',()=>toast(offline?t('Offline · Your Lombok guide is ready.'):t('Offline · Browse the map and read stories. Uncached audio may need a connection.')));
+const openCollection = new URLSearchParams(window.location?.search||'').get('listen');
+if(['new','population'].includes(openCollection)){
+ filter=openCollection==='new'?'New':'Population';page='browse';tab='browse';
+}
 mediaKeys();render();bootOffline();$("opening")?.remove?.();
 

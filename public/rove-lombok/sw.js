@@ -1,8 +1,27 @@
-const name='rove.lombok.7.shell';
-const shell=['./','./index.html','./manifest.webmanifest','./guide.css','./guide.js','./map.js','./geo.js','./route.js','./stories.js','./stories-es.js','./tracks-es.js','./tracks.js','./places.js','./scores.js','./icons.js','./vectors.js','./logo.svg','./apple.png','./icon.png','./dm.ttf','./elev.webp','./relief.webp','./font-license.txt','./lucide-license.txt',...Array.from({length:16},(_,i)=>'./art/'+i+'.webp'),...Array.from({length:3},(_,i)=>'./art/cover'+i+'.webp')];
+const name='rove.lombok.8.shell';
+const shell=['./','./index.html','./manifest.webmanifest','./guide.css','./tour.js','./collection.js','./map.js','./geo.js','./route.js','./stories.js','./stories-es.js','./tracks-es.js','./tracks.js','./places.js','./scores.js','./icons.js','./vectors.js','./logo.svg','./apple.png','./icon.png','./dm.ttf','./elev.webp','./relief.webp','./font-license.txt','./lucide-license.txt',...Array.from({length:16},(_,i)=>'./art/'+i+'.webp'),...Array.from({length:3},(_,i)=>'./art/cover'+i+'.webp')];
 self.addEventListener('install',ev=>ev.waitUntil((async()=>{
  const c=await caches.open(name);
- await c.addAll(shell.map(p=>new Request(p,{cache:'reload'})));
+ // Limit concurrent requests on mobile and retry only the asset that stalled.
+ let index=0;
+ async function cacheNext(){
+   while(index<shell.length){
+     const path=shell[index++];
+     for(let i=0;i<3;i++){
+       try{
+         const request=new Request(path,{cache:'reload',signal:AbortSignal.timeout(30000)});
+         const r=await fetch(request);
+         if(!r.ok||r.status!==200)throw Error('Incomplete guide');
+         await c.put(request,r);
+         break
+       }catch(err){
+         if(i===2)throw err;
+         await new Promise(resolve=>setTimeout(resolve,500*(i+1)))
+       }
+     }
+   }
+ }
+ await Promise.all([cacheNext(),cacheNext(),cacheNext(),cacheNext()]);
  await self.skipWaiting()
 })()));
 self.addEventListener('activate',ev=>ev.waitUntil((async()=>{
@@ -35,7 +54,7 @@ self.addEventListener('fetch',ev=>{
  ev.respondWith((async()=>{
    const c=await caches.open(name),cached=await c.match(req,{ignoreSearch:true});
    if(req.mode==='navigate'){
-    try{const r=await fetch(req,{signal:AbortSignal.timeout(4000)});return r}catch{return cached||await c.match('./')}
+    try{const r=await fetch(req,{signal:AbortSignal.timeout(4000)});if(r.ok)return r;return cached||r}catch{return cached||await c.match('./')}
    }
    return cached||fetch(req)
  })())

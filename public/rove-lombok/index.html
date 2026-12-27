@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><link rel="preload" as="script" href="geo.js"><link rel="preload" as="script" href="guide.js"><link rel="preload" as="image" href="elev.webp"><link rel="preload" as="image" href="relief.webp">
+<head><link rel="preload" as="script" href="geo.js"><link rel="preload" as="script" href="tour.js"><link rel="preload" as="image" href="elev.webp"><link rel="preload" as="image" href="relief.webp">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#a8e2ed">
@@ -13,6 +13,13 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="preload" href="./dm.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="./guide.css">
+<style>
+.newStories{background:#eff7f2;border:0;border-radius:18px;margin-top:15px;padding:12px 14px;gap:12px}
+.newStories .ic{background:white;color:#246657}
+.newStories small{margin-top:2px;line-height:1.25}
+.population{display:inline-flex;background:#eaf4f0;color:#25584e;padding:7px 12px;font-size:.9rem;line-height:1.35;border-radius:14px;font-weight:640;margin:0 0 5px}
+.listenAll{margin:0 0 8px}
+</style>
 </head>
 <body>
 <main>
@@ -38,5 +45,6 @@
 <script defer src="./places.js"></script><script defer src="./geo.js"></script><script defer src="./route.js"></script>
 <script defer src="./scores.js"></script><script defer src="./vectors.js"></script><script defer src="./tracks.js"></script>
 <script defer src="./stories-es.js"></script><script defer src="./tracks-es.js"></script>
-<script defer src="./map.js"></script><script defer src="./guide.js"></script>
+<script defer src="./collection.js"></script>
+<script defer src="./map.js"></script><script defer src="./tour.js"></script>
 </body></html>
