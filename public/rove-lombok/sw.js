@@ -1,9 +1,9 @@
 'use strict';
-const name='rove.lombok.9.shell';
-const previous='rove.lombok.8.shell';
-const shell=['./','./index.html','./manifest.webmanifest','./guide.css','./easy.css','./roam.js','./collection.js','./encounters.js','./map.js','./geo.js','./route.js','./stories.js','./stories-es.js','./tracks-es.js','./tracks.js','./places.js','./scores.js','./icons.js','./vectors.js','./logo.svg','./apple.png','./icon.png','./dm.ttf','./elev.webp','./relief.webp','./font-license.txt','./lucide-license.txt'];
+const name='rove.lombok.10.shell';
+const previous='rove.lombok.9.shell';
+const shell=['./','./index.html','./manifest.webmanifest','./guide.css','./reading.css','./guide-player.js','./collection.js','./encounters.js','./features.js','./map.js','./geo.js','./route.js','./stories.js','./stories-es.js','./tracks-es.js','./tracks.js','./places.js','./scores.js','./icons.js','./vectors.js','./logo.svg','./apple.png','./icon.png','./dm.ttf','./elev.webp','./relief.webp','./font-license.txt','./lucide-license.txt'];
 const art=[...Array.from({length:16},(_,i)=>'./art/'+i+'.webp'),...Array.from({length:3},(_,i)=>'./art/cover'+i+'.webp')];
-const changed=new Set(['./','./index.html','./roam.js','./encounters.js','./easy.css']);
+const changed=new Set(['./','./index.html','./guide-player.js','./features.js','./reading.css']);
 const absolute=path=>new URL(path,self.registration.scope).href;
 const lookup=new Map([...shell,...art].map(path=>[new URL(absolute(path)).pathname,path]));
 const buckets={en:'rove.lombok.2.audio',es:'rove.lombok.es.1.audio'};

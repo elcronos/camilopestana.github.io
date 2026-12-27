@@ -254,11 +254,27 @@ const t = key => lang === 'es' && Object.hasOwn(lexicon,key) ? lexicon[key] : ke
 const tr = (english, spanish) => lang === 'es' ? spanish : english;
 const englishStories = Object.fromEntries(stories.map(({id,name,title,story,more})=>[id,{name,title,story,more}]));
 const englishTracks = {...TRACKS};
+// These are listen-anywhere episodes. They never enter GPS, road or map data.
+const features=(window.FEATURES||[]).map(s=>({...s,feature:true}));
+const recordings=[...stories,...features];
+for(const s of features)byId[s.id]=s;
+const featureTitle=()=>tr('5-minute stories','Historias de 5 minutos');
+const shortTitle=()=>tr('GPS stories','Historias con GPS');
+const hasRecording=(s,l=lang)=>!s.feature||s[l]?.seconds>0&&s[l]?.bytes>0;
+const featureAudio=()=>features.filter(s=>hasRecording(s));
+const isSaved=s=>buffered.has(s.id);
+const featureCount=()=>featureAudio().filter(isSaved).length;
+const recordingSize=s=>s.feature?s[lang].bytes:ENCOUNTERS.bytes[lang][s.id];
 const audioPath = (id, language=lang) => './'+(language==='es'?'audio-es':'audio')+'/'+id+'.mp3';
 const languageName = () => tr('English','Español');
 function applyLanguage(){
   for(const s of stories)Object.assign(s,lang==='es'?ES_STORIES[s.id]:englishStories[s.id]);
   Object.assign(TRACKS,lang==='es'?ES_TRACKS:englishTracks);
+  for(const s of features){
+    const content=s[lang];
+    Object.assign(s,{name:featureTitle(),title:content.title,teaser:content.teaser,parts:content.parts,starts:content.starts||[]});
+    TRACKS[s.id]=content.seconds||0
+  }
   if(document.documentElement)document.documentElement.lang=lang;
   document.title=tr('Rove · Lombok audio guide','Rove · Audioguía de Lombok');
   for(const [id,en,es] of [
@@ -292,6 +308,7 @@ function setLanguage(next){
  }
  const resume=playing&&!!selected,wasOpen=$('readStory')?.open,moreOpen=$('readMore')?.open;
  const y=view.scrollTop;
+ rememberPosition(true);
  closeModal();endMore();cancelAdvance();audio.pause();playing=false;
  clearTimeout(timeout);$('snack').textContent='';
  lang=next;save('language',next);
@@ -303,13 +320,14 @@ function setLanguage(next){
  applyLanguage();
  for(const [,blob] of buffered)if(blob)URL.revokeObjectURL(blob);pack=stories;
  buffered=new Map();caching=null;progress=0;offline=false;downloadError='';blockedAuto=false;
- if(selected)loadTrack(selected);
+ if(selected?.feature&&(savedFeatureQueue||navigator.onLine===false||!hasRecording(selected))){stop()}
+ else if(selected)loadTrack(selected);
  render({keepMap:true,keepSize:true,scroll:y});
  if(wasOpen&&$('readStory'))$('readStory').open=true;
  if(moreOpen&&$('readMore'))$('readMore').open=true;
  if(page==='browse')MapView.showOnly(new Set(results(q,filter).map(s=>s.id)));
  MapView.redraw();
- if(resume&&!(tracking&&savedOnly))play(selected,playKind,true);
+ if(resume&&selected&&!(tracking&&savedOnly)&&(!selected.feature||navigator.onLine!==false))play(selected,playKind,true);
  bootOffline();
 }
 
@@ -340,7 +358,7 @@ function fontSize(){
  if(document.documentElement)document.documentElement.className=bigger?'larger':''
 }
 fontSize();
-const topicName=k=>k==='New'?tr('Longer stories','Historias largas'):k==='Downloaded'?tr('Downloaded','Descargadas'):t(k);
+const topicName=k=>k==='New'?tr('Short stories','Historias breves'):k==='Downloaded'?tr('Downloaded','Descargadas'):t(k);
 const inTopic=(s,topic)=>topic==='All'||(topic==='Downloaded'&&buffered.has(s.id))||s.category===topic||(topic==='New'&&fresh.has(s))||(topic==='Population'&&!!s.population);
 function people(s){
  if(!s.population)return '';
@@ -349,6 +367,7 @@ function people(s){
  return tr(en+' · '+n+' residents · '+year,es+' · '+n+' habitantes · '+year)
 }
 function similar(s){
+  if(s.feature)return featureAudio().filter(x=>x!==s).slice(0,3);
   function cos(a,b){let d=0,l=0,m=0;for(let i=0;i<a.length;i++){d+=a[i]*b[i];l+=a[i]**2;m+=b[i]**2}return d/Math.sqrt(l*m)}
   // Use semantic matches when available, and location and subject for every story.
   function related(x){
@@ -390,6 +409,7 @@ const ordered=[...new Set(displayOrder.map(id=>byId[id]).concat(stories))];
 const distance=s=>gps?Nav.dist(gps,Nav.xy(s)):Infinity;
 const nearby=()=>stories.slice().sort((a,b)=>distance(a)-distance(b));
 function storyRow(s,sub='',right='playOne'){
+  if(s.feature)return featureRow(s,right==='remove');
   let now=selected===s&&playing;
   return `<div class="story">${btn('story',`<span class="pic">${art(s)}<span class="flag">${time(Math.round(TRACKS[s.id]))}</span></span><span class="grow"><b>${esc(fmtTitle(s))}</b><small>${esc(sub||s.title)}</small></span>`,'storyBtn',s.id)}
   ${right==='remove'?ib('save','bookmark',t('Remove bookmark'),'savedIcon',s.id):ib(right,now?'pause':'play',now?t('Pause'):t('Listen to ')+s.name,now?'playIcon playing':'playIcon',s.id)}</div>`
@@ -413,6 +433,69 @@ function nav(){
  $('nav').innerHTML=[['home','compass',tr('Home','Inicio')],['plan','route',t('Routes')],['browse','headphones',t('Stories')],['bookmarks','bookmark',t('Saved')]].map(([p,ic,t])=>btn(p,icon(ic)+t,p===tab?'active':'').replace('<button ',p===tab?'<button aria-current="page" ':'<button ')).join('');
  $('mapTools').innerHTML=(page==='pick'?'<div class="mapPick"></div>':'')+`<div class="rightControls"><div class="zoomBlock">${ib('plus','plus',t('Zoom in'))}${ib('minus','minus',t('Zoom out'))}</div>${ib('fit','scan',t('Fit map'))}${ib('here','locate-fixed',t('Show my location'))}</div>`;
 }
+
+let featureBack='home',savedFeaturesOnly=false,savedFeatureQueue=false;
+function featureLink(){
+ return features.length?setting('features','headphones',featureTitle(),tr('Explore Lombok’s culture and history without GPS','Conoce la cultura y la historia de Lombok sin GPS'),'','featureLink'):''
+}
+function featureRow(s,remove=false){
+ const savedHere=isSaved(s),available=hasRecording(s),now=selected===s&&playing;
+ const timing=available?time(Math.round(TRACKS[s.id])):tr('Read only','Solo lectura');
+ const at=resumePosition(s);
+ const listen=available&&(navigator.onLine!==false||savedHere);
+ const status=savedHere?tr('Downloaded','Descargada'):navigator.onLine===false?tr('Needs internet','Requiere conexión'):available?packSize([s]):'';
+ const action=remove?ib('save','bookmark',t('Remove bookmark'),'savedIcon',s.id):
+   listen?ib('playFeature',now?'pause':'play',now?t('Pause'):t('Listen to ')+s.title,now?'playIcon playing':'playIcon',s.id):'';
+ return `<article class="featureItem">
+  <div class="story">
+    ${btn('story',`<span class="pic">${art(s)}</span><span class="grow"><b>${esc(s.title)}</b><small class="featureTime">${timing}${at?' · '+tr('Resume at ','Seguir desde ')+time(at):''}</small></span>`,'storyBtn',s.id)}
+    ${action}
+  </div>
+  <p>${esc(s.teaser)}</p>
+  <div class="featureActions">
+    ${btn('story',icon('book-open')+tr('Open','Abrir'),'textBtn',s.id)}
+    ${available&&!listen?`<span class="note">${status}</span>`:available?btn('saveFeature',icon(savedHere?'circle-check':'download')+(savedHere?status:tr('Save','Descargar')+' · '+status),'textBtn',s.id,tr('Download options for ','Descargas de ')+s.title):''}
+  </div></article>`
+}
+const canQueueFeature=s=>hasRecording(s)&&(!savedFeatureQueue&&navigator.onLine!==false||isSaved(s));
+const playableFeatures=()=>featureAudio().filter(s=>!savedFeaturesOnly&&navigator.onLine!==false||isSaved(s));
+function featuresPage(){
+ const available=featureAudio(),queue=playableFeatures();
+ const shown=savedFeaturesOnly?available.filter(isSaved):features;
+ const count=shown.filter(s=>hasRecording(s)).length,onlyText=shown.length-count;
+ const total=time(Math.round(queue.reduce((n,s)=>n+TRACKS[s.id],0)));
+ const limited=queue.length<available.length||savedFeaturesOnly;
+ const toggleSaved=featureCount()||savedFeaturesOnly?btn('filterFeatures',icon(savedFeaturesOnly?'list':'circle-check')+(savedFeaturesOnly?tr('Show all stories','Ver todas las historias'):tr('Downloaded only','Solo descargadas')+' · '+featureCount()),'textBtn'):'';
+ return wrap(`${topbar('Lombok')}
+  ${big(featureTitle(),tr('Listen anywhere. No location needed.','Escucha donde quieras, sin activar tu ubicación.'))}
+  ${tracking?`<p class="hint">${tr('Starting a story ends the live guide.','Al reproducir una historia se cierra la guía en vivo.')}</p>`:''}
+  ${queue.length?btn('playFeatures',icon('play')+(limited?tr('Play downloaded','Escuchar descargadas'):tr('Play all','Escuchar todo'))+' · '+total,'primary listenAll'):''}
+  ${!savedFeaturesOnly&&available.length?saveChoice('saveFeatures',available,tr('Download all','Descargar todas')):''}
+  <div class="row spread featuresCount"><strong>${count} ${count===1?tr('story','historia'):tr('stories','historias')}${onlyText?tr(' + '+onlyText+' to read',' + '+onlyText+' para leer'):''}</strong>${toggleSaved}</div>
+  ${shown.length?shown.map(s=>featureRow(s)).join(''):`<p class="hint">${tr('No downloads in this language yet.','Aún no tienes descargas en este idioma.')}</p>`}
+  `,'featuresContent')
+}
+function featurePlayer(s){
+ const queued=loopThrough&&list.includes(s),pos=list.indexOf(s);
+ const heading=queued?tr('Playlist','Lista')+' · '+(pos+1)+tr(' of ',' de ')+list.length:featureTitle();
+ const available=hasRecording(s),canListen=available&&(navigator.onLine!==false||isSaved(s));
+ const chapter=(i)=>canListen&&Number.isFinite(s.starts[i])?btn('featureChapter',icon('play')+tr('Part ','Parte ')+(i+1)+' · '+time(s.starts[i]),'chapterBtn',i):'';
+ return wrap(`${topbar(heading,saveButton(s))}
+  <img class="titleArt" decoding="async" src="art/${s.art}.webp" alt="">
+  <h1 class="trackTitle">${esc(s.title)}</h1>
+  ${canListen?trackControls(s):`<p class="hint">${available?tr('Connect to play this story or read it below.','Conéctate para escuchar esta historia o léela aquí.'):tr('Read this story below.','Lee esta historia aquí.')}</p>`}
+  ${queued?btn('exitFeatures',tr('End playlist','Terminar lista'),'secondary'):''}
+  <div id="featureDownload">${available?saveChoice('saveFeature', [s],tr('Save this story','Descargar esta historia'),s.id):''}</div>
+  <details id="readStory" ${canListen?'':'open'}><summary>${tr('Read the story','Leer la historia')} ${icon('chevron-down')}</summary>
+   ${s.parts.map((p,i)=>`${chapter(i)}<p>${esc(p)}</p>`).join('')}
+  </details>
+  <details id="readMore"><summary>${tr('Sources','Fuentes')} ${icon('chevron-down')}</summary>
+   ${s.sources.map(x=>`<a class="sourceLink" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.label)} ${icon('external-link')}</a>`).join('')}
+  </details>
+  ${canListen?`<a class="sourceLink exportAudio" href="${audioPath(s.id)}" download="Rove - ${esc(s.title)} (${lang}).mp3">${tr('Save MP3 to Files','Guardar MP3 en Archivos')} ${icon('download')}</a>`:''}
+  ${btn('features',icon('list')+tr('All 5-minute stories','Todas las historias de 5 minutos'),'secondary')}
+  `,'featurePlayer')
+}
 function homePage(){
  let choice=gps?nearby().slice(0,5):ordered.slice(0,5);
  if(!gps&&saved.length)choice=[...new Set(saved.slice(0,2).map(k=>byId[k]).filter(Boolean).flatMap(similar).filter(s=>!saved.includes(s.id)).concat(choice))].slice(0,5);
@@ -420,7 +503,8 @@ function homePage(){
  return wrap(`${big(tr('Explore Lombok','Explora Lombok'))}
  <div class="welcome">
  ${setting(tracking?'livePage':'live','audio-lines',tracking?t('Return to live guide'):t('Start live guide'),tr('Hear stories as you pass each place','Escucha historias al pasar por cada lugar'),'','startGuide')}
- ${unavailable&&progress?setting('playSaved','play',tr('Listen offline','Escuchar sin conexión'),downloadCount()):setting('playNew','play',tr('Listen now','Escuchar ahora'),tr(fresh.size+' longer stories, starting in Senggigi',fresh.size+' historias largas desde Senggigi'),'','startList')}
+ ${featureLink()}
+ ${unavailable&&progress?setting('playSaved','play',tr('Listen offline','Escuchar sin conexión'),gpsCount()):setting('playNew','play',tr('Listen now','Escuchar ahora'),tr(fresh.size+' short stories from Senggigi',fresh.size+' historias breves desde Senggigi'),'','startList')}
  ${setting('plan','route',tr('Choose a drive','Elegir mi ruta'),tr('Pick a route or enter a destination','Elige una ruta o escribe tu destino'))}
  ${setting('offline','download',tr('Downloads','Descargas'),downloadCount(),'','downloads')}
  </div>
@@ -465,7 +549,7 @@ function tripPage(){
     ${r.stops.length?section(t('Along the way'),r.stops.map(({s,at},i)=>storyRow(s,`${i===0&&at<300?t('Start'):km(at)} · ${s.title}`,'playTrip')).join('')):empty('headphones',t('A quiet stretch'),t('No stories lie close to this route yet. The live guide will still follow you.'))}
     <p class="note">${tr("This is a guide to nearby stories. For directions, open a navigation app. Waze uses only the destination and may choose a different route.","Esta guía te muestra historias cercanas. Para las indicaciones, abre una app de navegación. Waze solo recibe el destino y puede elegir otra ruta.")}</p>${mapsLink(r)}`)
 }
-function browsePage(){return wrap(`${big(t('Island stories'))}${searchbar('searchStories',t('Search places, food, legends…'),q)}<div style="margin:10px 0">${filters()}</div><div id="storyResults">${browseList()}</div>`)}
+function browsePage(){return wrap(`${big(t('Island stories'))}${featureLink()}${searchbar('searchStories',t('Search places, food, legends…'),q)}<div style="margin:10px 0">${filters()}</div><div id="storyResults">${browseList()}</div>`)}
 function collectionItems(){
   if(q||filter==='New'||filter==='Population')return results(q,filter);
   return ordered.filter(s=>inTopic(s,filter))
@@ -479,14 +563,14 @@ function browseList(){
 }
 function savedPage(){
  const fav=saved.map(id=>byId[id]).filter(Boolean),recent=historyIds.map(id=>byId[id]).filter(Boolean);
- return wrap(`${big(t('Saved stories'))}${setting('offline','download',tr('Downloads','Descargas'),downloadCount(),'','downloads')}${progress?setting('filter','headphones',tr('Listen offline','Escuchar sin conexión'),languageName(),'Downloaded'):''}${fav.length?rows(fav,{remove:true}):empty('bookmark',t('Keep a story for later'),t('Tap the bookmark on a story to save it on this device.'),btn('browse',t('Browse stories'),'secondary'))}${recent.length?section(t('Recently played'),rows(recent.slice(0,5))):''}`)
+ return wrap(`${big(t('Saved stories'))}${setting('offline','download',tr('Downloads','Descargas'),downloadCount(),'','downloads')}${progress?setting('filter','headphones',shortTitle(),tr(progress+' downloaded',progress+' descargadas'),'Downloaded'):''}${featureCount()?setting('savedFeatures','library',featureTitle(),tr(featureCount()+' downloaded',featureCount()+' descargadas')):''}${fav.length?rows(fav,{remove:true}):empty('bookmark',t('Keep a story for later'),t('Tap the bookmark on a story to save it on this device.'),btn('browse',t('Browse stories'),'secondary'))}${recent.length?section(t('Recently played'),rows(recent.slice(0,5))):''}`)
 }
 function saveButton(s){return ib('save','bookmark',saved.includes(s.id)?t('Remove bookmark'):t('Save story'),saved.includes(s.id)?'savedIcon':'',s.id)}
 function playLabel(on){return icon(on?'pause':'play')+tr(on?'Pause':'Play',on?'Pausa':'Escuchar')}
 function trackControls(s){
   const live=selected===s;
   const duration=live&&Number.isFinite(audio.duration)?audio.duration:TRACKS[s.id];
-  const pos=live?(audio.currentTime||0):0;
+  const pos=live?(pendingSeek??audio.currentTime??0):resumePosition(s);
   return `<div class="transport"><input id="seek" aria-label="${t("Audio position")}" class="seek" type="range" min="0" step=".1" max="${duration}" value="${pos}" style="--pct:${100*pos/duration}%"><div class="seekTimes"><span id="elapsed">${time(pos)}</span><span id="duration">${time(Math.round(duration))}</span></div>
   <div class="playRow">
   ${btn('prev',icon('skip-back')+tr('Previous','Anterior'),'skipBtn')}
@@ -497,6 +581,7 @@ function trackControls(s){
 
 function storyPage(){
  const s=active;
+ if(s.feature)return featurePlayer(s);
  const queue=loopThrough&&list.includes(s);
  return wrap(`${topbar(queue?`${playlist?tr('Playlist','Lista'):tr('Drive preview','Recorrido')} · ${list.indexOf(s)+1} ${tr('of','de')} ${list.length}`:t(s.category),saveButton(s))}
   <img class="titleArt" src="art/${s.art}.webp" alt="" style="object-position:center 51%">
@@ -528,6 +613,7 @@ function mini(){
  $('mini').innerHTML=html
 }
 function syncMap(){
+ if(page==='features'||page==='story'&&active?.feature){MapView.set('all');return}
  if(page==='pick'){MapView.redraw();return}
  if(page==='browse'){MapView.set('all',{scope:new Set(results(q,filter).map(s=>s.id))});return}
  if(page==='trip'||(page==='story'&&loopThrough&&!playlist&&route))MapView.set('route',{route,selected:page==='story'?active?.id:''});
@@ -538,8 +624,8 @@ function syncMap(){
  else MapView.set('all');
 }
 function render({keepMap=false,scroll=0,keepSize=false}={}){
- if(!keepSize){collapsed=false;main.dataset.size=({home:'home',story:'full',trip:'full',live:'full',plan:'full',browse:'full',bookmarks:'full',pick:'pick'})[page]}
- view.innerHTML=({home:homePage,plan:renderPlan,trip:tripPage,story:storyPage,live:livePage,pick:pickPage,browse:browsePage,bookmarks:savedPage})[page]();
+ if(!keepSize){collapsed=false;main.dataset.size=({home:'home',story:'full',features:'full',trip:'full',live:'full',plan:'full',browse:'full',bookmarks:'full',pick:'pick'})[page]}
+ view.innerHTML=({home:homePage,plan:renderPlan,trip:tripPage,story:storyPage,features:featuresPage,live:livePage,pick:pickPage,browse:browsePage,bookmarks:savedPage})[page]();
  view.scrollTop=scroll;head();nav();mini();labelGrip();
  if(page==='browse'){
    const chosen=view.querySelector('.chips .active');
@@ -556,11 +642,16 @@ function go(p){
  if(moreSpeaking)endMore();
  if(p==='story'&&page!=='story'){backPage=page;prevPageScroll=view.scrollTop}
  if(['home','plan','browse','bookmarks'].includes(p))tab=p;
+ if(p==='features'){
+   if(page!=='features'&&page!=='story')featureBack=page;
+   tab='browse'
+ }
  if(p==='trip')tab='plan';
  page=p;render()
 }
 function back(){
  if(page==='story'){let y=prevPageScroll;go(backPage==='live'&&!tracking?'home':backPage||'home');view.scrollTop=y}
+ else if(page==='features')go(featureBack==='live'&&!tracking?'home':featureBack);
  else if(page==='trip')go('plan');
  else if(page==='live')go(liveRoute&&route===liveRoute?'trip':'home');
  else go('home')
@@ -623,8 +714,8 @@ function updateControls(){
    if(p){p.innerHTML=playLabel(playingHere);p.setAttribute('aria-label',playingHere?t('Pause'):t('Play story'))}
   }
   for(let b of document.querySelectorAll('.story .playIcon')){
-   let state=selected?.id===b.dataset.val&&playing;
-   b.innerHTML=icon(state?'pause':'play');b.setAttribute('aria-label',state?t('Pause'):t('Listen to ')+byId[b.dataset.val].name);
+   const story=byId[b.dataset.val],state=selected===story&&playing;
+   b.innerHTML=icon(state?'pause':'play');b.setAttribute('aria-label',state?t('Pause'):t('Listen to ')+(story.feature?story.title:story.name));
   }
   mini()
 }
@@ -650,15 +741,46 @@ function more(){
 }
 function cancelAdvance(){job++;clearTimeout(timer)}
 function stop(){
- pause();selected=null;list=[];loopThrough=false;audio.removeAttribute('src');audio.load();updateControls()
+ pause();selected=null;list=[];loopThrough=false;savedFeatureQueue=false;audio.removeAttribute('src');audio.load();updateControls()
 }
-function pause(){cancelAdvance();audio.pause();playing=false;updateControls()}
+function pause(){rememberPosition(true);cancelAdvance();audio.pause();playing=false;updateControls()}
+
+// Keep independent positions per narration. A short pause near the end counts as finished.
+let pendingSeek=null,lastPoint=-1;
+const resumeKey=s=>'position.'+lang+'.'+s.id;
+function resumePosition(s){
+ if(!s?.feature)return 0;
+ const at=Number(read(resumeKey(s),0));
+ return at>=4&&at<TRACKS[s.id]-4?at:0
+}
+function rememberPosition(force=false){
+ if(!selected?.feature||pendingSeek!==null||!Number.isFinite(audio.currentTime))return;
+ const pos=Math.floor(audio.currentTime);
+ if(!force&&Math.abs(pos-lastPoint)<5)return;
+ if(pos===lastPoint)return;
+ lastPoint=pos;
+ save(resumeKey(selected),pos>=4&&pos<TRACKS[selected.id]-4?pos:0)
+}
+window.addEventListener('pagehide',()=>rememberPosition(true));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')rememberPosition(true)});
+function seekAt(position){
+ pendingSeek=position;
+ try{
+  audio.currentTime=position;
+  if(audio.readyState>0)pendingSeek=null
+ }catch{}
+ updateTime()
+}
 function updateTime(){
+ rememberPosition();
  if(!$('seek')||!selected||page!=='live'&&active!==selected)return;
- const d=Number.isFinite(audio.duration)&&audio.duration>1?audio.duration:TRACKS[selected.id],t=audio.currentTime||0;
+ const d=Number.isFinite(audio.duration)&&audio.duration>1?audio.duration:TRACKS[selected.id],t=pendingSeek??audio.currentTime??0;
  $('seek').max=d;$('seek').value=t;$('seek').style.setProperty('--pct',Math.min(100,100*t/d)+'%');$('elapsed').textContent=time(t);$('duration').textContent=time(Math.round(d));
 }
 function loadTrack(s){
+ if(selected!==s)rememberPosition(true);
+ const at=resumePosition(s);
+ pendingSeek=at||null;lastPoint=at;
  selected=s;audio.src=buffered.get(s.id)||audioPath(s.id);audio.playbackRate=speed;audio.defaultPlaybackRate=speed;
  if('mediaSession' in navigator && window.MediaMetadata){
   try{navigator.mediaSession.metadata=new MediaMetadata({title:s.title,artist:s.name,album:'Rove · Lombok',artwork:[{src:new URL('art/'+s.art+'.webp',location.href).href,type:'image/webp'}]})}catch{}
@@ -666,6 +788,11 @@ function loadTrack(s){
 }
 function play(s,kind='story',resume=false){
  if(!s)return;
+ if(!s.feature)savedFeatureQueue=false;
+ if(s.feature&&tracking)stopTracking();
+ if(s.feature&&(!hasRecording(s)||navigator.onLine===false&&!isSaved(s))){
+  toast(tr('Download this story first or read it offline.','Descarga esta historia primero o léela sin conexión.'));return
+ }
  if(tracking&&savedOnly&&!buffered.has(s.id)){
    toast(tr('Only downloaded audio is on. Change it in live guide options.','Solo se reproducen audios descargados. Puedes cambiarlo en las opciones de la guía.'));return
  }
@@ -695,7 +822,27 @@ function play(s,kind='story',resume=false){
 function toggle(s=selected){
  if(!s)return;
  if(selected===s&&playing){pause();if(tracking){auto=false;if(page==='live')render({keepMap:true,keepSize:true,scroll:view.scrollTop})}return}
+ if(selected!==s&&s.feature){startFeature(s);return}
  if(selected!==s){list=[s,...similar(s)];play(s)}else play(s,playKind,true)
+}
+
+function startFeature(s,continuous=false){
+ if(!s?.feature)return;
+ if(!hasRecording(s)||navigator.onLine===false&&!isSaved(s)){showStory(s);return}
+ if(tracking)stopTracking();
+ const queue=playableFeatures();
+ savedFeatureQueue=savedFeaturesOnly||navigator.onLine===false;
+ list=queue.includes(s)?queue:[s,...queue];
+ playlist=continuous;loopThrough=continuous;
+ play(s,continuous?'preview':'story',selected===s);
+ if(page!=='story'||active!==s)showStory(s);
+ else updateControls()
+}
+function startChapter(n){
+ if(!active?.feature||!Number.isFinite(active.starts[n]))return;
+ if(active!==selected)startFeature(active);
+ else if(!playing)play(active,playKind,true);
+ if(active===selected)seekAt(active.starts[n])
 }
 function playCollection(){
  const queue=collectionItems().filter(s=>navigator.onLine!==false||buffered.has(s.id));
@@ -721,22 +868,36 @@ function step(delta){
   if(arr.length<2){toast(tr('No other recordings available','No hay más audios disponibles'));return}
  }
  if(!here)return;
- if(!arr.includes(here)||arr.length<2&&!loopThrough)arr=[here,...similar(here)];
+ if(here.feature){
+  if(!arr.includes(here)||!arr.every(x=>x.feature)){
+   savedFeatureQueue=savedFeaturesOnly||navigator.onLine===false;arr=playableFeatures()
+  }
+  arr=arr.filter(canQueueFeature);
+  if(!arr.includes(here))arr.unshift(here);
+  if(arr.length<2){toast(tr('No other recordings available','No hay más audios disponibles'));return}
+  if(tracking)stopTracking()
+ }else if(!arr.includes(here)||arr.length<2&&!loopThrough)arr=[here,...similar(here)];
  const i=arr.indexOf(here),next=arr[(i+delta+arr.length)%arr.length];list=arr;
  play(next,loopThrough?'preview':page==='live'?'gps':'story');
  if(page==='story')showStory(next)
 }
 audio.addEventListener('timeupdate',updateTime);
-audio.addEventListener('loadedmetadata',updateTime);
+audio.addEventListener('loadedmetadata',()=>{
+ if(pendingSeek!==null&&selected)seekAt(pendingSeek);
+ else updateTime()
+});
 audio.addEventListener('playing',()=>{if(selected){playing=true;updateControls()}});
 audio.addEventListener('pause',()=>{if(!audio.ended&&selected&&audio.currentSrc===audio.src){playing=false;updateControls()}});
 audio.addEventListener('ended',()=>{
  if(!selected)return;
+ if(selected.feature){save(resumeKey(selected),0);lastPoint=Math.floor(audio.currentTime||0)}
  playing=false;updateControls();lastVoice=Date.now();
  if(loopThrough){
   const i=list.indexOf(selected);
   if(i>=0&&i<list.length-1){
-   const id=job;timer=setTimeout(()=>{if(id!==job)return;const next=list[i+1];play(next,'preview');if(page==='story')showStory(next)},850)
+   const id=job;timer=setTimeout(()=>{if(id!==job)return;const next=list.slice(i+1).find(x=>!x.feature||canQueueFeature(x));
+    if(!next){loopThrough=false;toast(tr('End of available audio','Fin de los audios disponibles'));if(page==='story')render({keepSize:true});return}
+    play(next,'preview');if(page==='story')showStory(next)},850)
   }else{loopThrough=false;toast(playlist?tr('Playlist finished','Fin de la lista'):t('You’ve reached the end of the drive.'));if(page==='story')render({keepSize:true})}
  }else if(tracking)setTimeout(checkGPS,5000)
 });
@@ -827,29 +988,35 @@ function drawPrefs(){
 
 
 
-const completeLabel=()=>tr('All '+stories.length+' stories saved','Ya tienes las '+stories.length+' historias');
+const completeLabel=()=>tr('All '+stories.length+' GPS stories saved','Ya tienes las '+stories.length+' historias con GPS');
 const mediaCache=()=>tr('rove.lombok.2.audio','rove.lombok.es.1.audio');
 const swOK='serviceWorker' in navigator && window.isSecureContext;
 let caching=null,swReady=false,downloadError='',buffered=new Map(),cacheEpoch=0;
 let pack=stories,packName='',halt=false;
-const downloadCount=()=>offline?completeLabel():progress?tr(progress+' of '+stories.length+' saved in English',progress+' de '+stories.length+' guardadas en español'):tr('Save audio for places without signal','Guarda audios para cuando no haya señal');
+const downloadCount=()=>buffered.size?tr('Saved in English','Guardadas en español')+' · '+progress+'/'+stories.length+' GPS'+(features.length?' · '+featureCount()+'/'+featureAudio().length+tr(' long',' largas'):''):tr('Save audio for places without signal','Guarda audios para cuando no haya señal');
+const gpsCount=()=>offline?completeLabel():tr(progress+' GPS stories saved',progress+' historias con GPS guardadas');
+
 const pendingItems=items=>items.filter(s=>!buffered.has(s.id));
 function packSize(items=stories){
- const bytes=pendingItems(items).reduce((sum,s)=>sum+ENCOUNTERS.bytes[lang][s.id],0);
+ const bytes=pendingItems(items).reduce((sum,s)=>sum+recordingSize(s),0);
  return bytes<1000000?Math.ceil(bytes/1000)+' kB':(Math.ceil(bytes/100000)/10).toFixed(1).replace('.',tr('.',','))+' MB'
 }
-function saveChoice(action,items,title){
+function saveChoice(action,items,title,val=''){
  const done=items.every(s=>buffered.has(s.id));
- return setting(action,done?'circle-check':'download',done?tr('Audio saved','Audios guardados'):title,done?tr('Listen without a signal','Escucha sin conexión'):languageName()+' · '+packSize(items),'','saveChoice')
+ return setting(action,done?'circle-check':'download',done?tr('Audio saved','Audios guardados'):title,done?tr('Listen without a signal','Escucha sin conexión'):languageName()+' · '+packSize(items),val,'saveChoice')
 }
 function reflectCache(){
- progress=buffered.size;offline=progress===stories.length;
+ progress=stories.filter(isSaved).length;offline=progress===stories.length;
+ if(page==='story'&&active?.feature&&hasRecording(active)&&$('featureDownload')){
+   $('featureDownload').innerHTML=saveChoice('saveFeature',[active],tr('Save this story','Descargar esta historia'),active.id)
+ }
+ if(dialog.open&&$('downloadMenu'))$('downloadMenu').innerHTML=downloadMenu();
  for(const x of document.querySelectorAll('.downloads small'))x.textContent=downloadCount();
  if(dialog.open&&$('offlineStatus'))updateOffline()
 }
 function refreshSaved(){
  reflectCache();
- if(['home','bookmarks','trip'].includes(page)||page==='browse'&&filter==='Downloaded')render({keepMap:true,keepSize:true,scroll:view.scrollTop});
+ if((['home','bookmarks','trip','features'].includes(page)||page==='story'&&active?.feature&&navigator.onLine===false)||page==='browse'&&filter==='Downloaded')render({keepMap:true,keepSize:true,scroll:view.scrollTop});
  else if(page==='browse'&&$('storyResults'))$('storyResults').innerHTML=browseList()
 }
 if(swOK)navigator.serviceWorker.addEventListener('message',e=>{
@@ -857,7 +1024,7 @@ if(swOK)navigator.serviceWorker.addEventListener('message',e=>{
  if(data?.type!=='audio-saved'||data.lang!==lang||!Object.hasOwn(byId,data.id)||buffered.has(data.id))return;
  buffered.set(data.id,null);
  reflectCache();
- if(!downloading&&['bookmarks','trip','browse'].includes(page))refreshSaved()
+ if(!downloading&&['bookmarks','trip','browse','features'].includes(page))refreshSaved()
 });
 async function bootOffline(){
  const epoch=++cacheEpoch;
@@ -876,33 +1043,54 @@ async function bootOffline(){
     if(Object.hasOwn(byId,id)&&!buffered.has(id))buffered.set(id,null)
    }
   }else{
-   for(const s of stories){
+   for(const s of recordings){
     if(epoch!==cacheEpoch)return;
     if(buffered.has(s.id))continue;
     const r=await cache.match(audioPath(s.id));
     if(!r)continue;
     const blob=await r.blob();
-    if(epoch===cacheEpoch&&!buffered.has(s.id)&&blob.size===ENCOUNTERS.bytes[lang][s.id])buffered.set(s.id,URL.createObjectURL(blob))
+    if(epoch===cacheEpoch&&!buffered.has(s.id)&&blob.size===recordingSize(s))buffered.set(s.id,URL.createObjectURL(blob))
    }
   }
   if(epoch!==cacheEpoch||downloading)return;
   if(buffered.size)refreshSaved();if(tracking){updateLive();checkGPS()}
  }catch{}
 }
+
+function downloadMenu(){
+ const group=(items,title,action,open,ico)=>{
+   const count=items.filter(isSaved).length;
+   const status=count+'/'+items.length+' '+tr('saved','guardadas');
+   return `<div class="downloadGroup">
+    ${setting(action,ico,title,status+(count===items.length?'':' · '+packSize(items)))}
+    ${count?btn(open,icon('headphones')+tr('Listen offline','Escuchar sin conexión'),'textBtn'):''}
+   </div>`
+ };
+ return group(stories,shortTitle(),'saveGPS','openSaved','map-pin')+
+  (featureAudio().length?group(featureAudio(),featureTitle(),'saveFeatures','savedFeatures','library'):'')
+}
+function downloads(){
+ if(downloading||!features.length){offlinePanel();return}
+ modal(tr('Downloads','Descargas'),`<h3>${languageName()}</h3>
+  <p class="note">${tr('Choose a collection. Only the missing recordings will download.','Elige una colección. Solo se descargarán los audios que te faltan.')}</p>
+  <div id="downloadMenu">${downloadMenu()}</div>
+  <p class="note">${tr('Recordings you play are saved automatically when space is available.','Los audios que escuchas se guardan automáticamente si hay espacio.')}</p>`)
+}
 function offlinePanel(items=stories,label=''){
  if(!downloading){
-   pack=[...new Set(items)];packName=label||tr('All of Lombok','Todo Lombok');downloadError='';halt=false;
+   pack=[...new Set(items)];packName=label||shortTitle();downloadError='';halt=false;
  }
  modal(tr('Downloads','Descargas'),`<div class="col">
   <div><h3>${esc(packName)}</h3><p class="note">${languageName()} · ${pack.length} ${pack.length===1?tr('story','historia'):tr('stories','historias')}</p></div>
   <div id="offlineStatus"></div>
-  <p class="note">${tr('Rove keeps the stories you play on this device when storage is available. To use less data, choose a route and tap “Save this drive”.','Rove guarda lo que escuchas en este dispositivo si hay espacio. Para usar menos datos, elige una ruta y toca «Descargar esta ruta».')}</p>
+  <p class="note">${pack[0]?.feature?tr('To save mobile data, download over Wi-Fi. You can save individual stories from the list.','Para ahorrar datos, descarga con wifi. También puedes elegir historias individuales en la lista.'):tr('Rove keeps the stories you play on this device when storage is available. To use less data, choose a route and tap “Save this drive”.','Rove guarda lo que escuchas en este dispositivo si hay espacio. Para usar menos datos, elige una ruta y toca «Descargar esta ruta».')}</p>
   <p class="note">${tr('Only English audio is included. Keep this page open while downloading.','Solo se incluyen audios en español. Deja esta página abierta durante la descarga.')}</p>
  </div>`);updateOffline()
 }
 function updateOffline(){
  const em=$('offlineStatus');if(!em)return;
  const left=pendingItems(pack).length,done=pack.length-left;
+ const longPack=!!pack[0]?.feature;
  const action=left?tr('Download audio','Descargar audios')+' · '+packSize(pack):'';
  const status=!left?tr('Ready to listen offline','Listo para escuchar sin conexión'):tr(done+' of '+pack.length+' saved',done+' de '+pack.length+' guardadas');
  const control=downloading?btn('pauseSave',icon('pause')+(halt?tr('Pausing…','Pausando…'):tr('Pause download','Pausar descarga')),'secondary'):left?btn('download',icon('download')+action,'primary'):btn('close',icon('circle-check')+t('Done'),'primary');
@@ -910,9 +1098,10 @@ function updateOffline(){
  em.innerHTML=`<div class="downBox" role="status">${icon(!left?'circle-check':downloading?'cloud-download':'headphones')}${status}</div>
  <progress aria-label="${status}" max="${pack.length}" value="${done}"></progress>
  ${downloadError?`<p class="hint issue">${esc(downloadError)}</p>`:''}<div style="height:12px"></div>${control}
- ${!downloading&&progress?btn('openSaved',icon('headphones')+tr('Browse saved audio','Ver audios descargados'),'textBtn'):''}
+ ${!downloading&&done?btn(longPack?'savedFeatures':'openSaved',icon('headphones')+tr('Browse saved audio','Ver audios descargados'),'textBtn'):''}
  <p class="hint">${icon('info')}${swReady&&navigator.serviceWorker.controller?t('Map and routes cached. Keep the app open during your trip. External links still need a connection.'):t('Keep this page open to use it without a signal. This browser may need a connection to reopen the app.')}</p>
- ${!downloading&&progress&&pack.length===stories.length?btn('removeCache',tr('Remove English audio','Borrar audios en español'),'textBtn removeAudio'):''}`;
+ ${!downloading&&done&&(pack.length===stories.length||longPack)?btn('removeCache',tr('Remove saved audio','Borrar audios descargados'),'textBtn removeAudio'):''}
+ ${!downloading&&features.length?btn('offline',tr('Manage downloads','Gestionar descargas'),'textBtn'):''}`;
  if(focusPause)em.querySelector('[data-a="pauseSave"]')?.focus?.({preventScroll:true})
 }
 async function download(){
@@ -935,7 +1124,7 @@ async function download(){
        if(!res.ok||res.status!==200||res.headers.get('content-type')?.includes('html'))throw Error('missing audio');
        const clone=!cached&&caching?res.clone():null;
        const blob=await res.blob();
-       if(blob.size!==ENCOUNTERS.bytes[lang][s.id]){await caching?.delete(key);buffered.delete(s.id);throw Error('incomplete')}
+       if(blob.size!==recordingSize(s)){await caching?.delete(key);buffered.delete(s.id);throw Error('incomplete')}
        if(clone&&!await caching.match(key))await caching.put(key,clone);
        if(!buffered.has(s.id))buffered.set(s.id,swOK&&caching&&navigator.serviceWorker.controller?null:URL.createObjectURL(blob));
        break
@@ -956,26 +1145,32 @@ async function download(){
  if(!dialog.open)toast(downloadError||tr('Audio saved','Audios guardados'))
 }
 async function removeDownload(){
- if(downloading||!window.confirm(tr('Remove all English recordings from this device?','¿Borrar todos los audios en español de este dispositivo?')))return;
+ if(downloading)return;
+ const items=pack.filter(isSaved);
+ const name=languageName()+' · '+packName+' ('+items.length+')';
+ if(!items.length||!window.confirm(tr('Remove saved recordings for ','¿Borrar los audios descargados de ')+name+'?'))return;
  try{
   ++cacheEpoch;
   navigator.serviceWorker?.controller?.postMessage({type:'audio-clear',lang});
-  if(window.caches)await caches.delete(mediaCache());
-  caching=null;for(const [,url] of buffered)if(url)URL.revokeObjectURL(url);
-  buffered.clear();downloadError='';refreshSaved()
- }catch{toast(t('Unable to remove audio. Try again later.'))}
+  const cache=window.caches?await caches.open(mediaCache()):null;
+  for(const s of items){
+   await cache?.delete(audioPath(s.id));
+   const url=buffered.get(s.id);if(url)URL.revokeObjectURL(url);
+   buffered.delete(s.id)
+  }
+  downloadError='';refreshSaved()
+ }catch{refreshSaved();toast(t('Unable to remove audio. Try again later.'))}
 }
-
 function settings(){
  modal(t('Settings'),`<div class="col">
  ${setting('textSize','book-open',bigger?tr('Use standard text','Usar texto normal'):tr('Use larger text','Aumentar el texto'))}
  ${setting('language','globe',tr('Language · Idioma','Idioma · Language'),languageName())}
  <div><h3>${tr("Narration speed","Velocidad de narración")}</h3><div class="chips">${[.8,1,1.15,1.3].map(s=>btn('setSpeed',s+'×','chip '+(speed===s?'active':''),s)).join('')}</div></div>
- <div>${setting('offline','download',t('Offline guide'),offline?completeLabel():tr('Map and audio','Mapa y audios')+' · '+packSize())}${setting('prefs','sliders-horizontal',t('Story interests'),interests.length?interests.map(topicName).join(', '):t('All topics'))}${setting('install','share',t('Add to Home Screen'),t('iPhone and Android'))}${setting('about','info',t('About Rove'),t('Sources, privacy and credits'))}</div>
+ <div>${setting('offline','download',t('Offline guide'),downloadCount())}${setting('prefs','sliders-horizontal',t('Story interests'),interests.length?interests.map(topicName).join(', '):t('All topics'))}${setting('install','share',t('Add to Home Screen'),t('iPhone and Android'))}${setting('about','info',t('About Rove'),t('Sources, privacy and credits'))}</div>
  ${btn('clearRecent',t('Clear listening and route history'),'textBtn')}</div>`)
 }
 function about(){
- modal(t('About Rove'),`<div class="col"><p>${tr("Rove tells short stories about Lombok and the Gilis. Select a map pin or start the live guide. Use a navigation app for road directions.","Rove cuenta historias breves de Lombok y las islas Gili. Toca un punto del mapa o inicia la guía en vivo. Para las indicaciones de manejo, usa una app de navegación.")}</p>
+ modal(t('About Rove'),`<div class="col"><p>${tr("Rove offers short GPS stories and longer stories about life on Lombok. Select a map pin or start the live guide. Use a navigation app for road directions.","Rove ofrece historias breves con GPS y relatos más largos sobre la vida en Lombok. Toca un punto del mapa o inicia la guía en vivo. Para las indicaciones de manejo, usa una app de navegación.")}</p>
  <h3>${tr("Stories and voices","Historias y voces")}</h3><p class="note">${tr("AI helped write these stories in English and Spanish from linked sources and generated the voices and illustrations. Some recordings are shorter than the written stories. Voices and local pronunciations can vary. Open “Read the story” to check a source. Follow-ups use your device’s voice. Search and suggestions use keywords, proximity and available offline MiniLM matches.","Usamos IA para preparar estas historias en español e inglés a partir de las fuentes citadas y para generar las voces e ilustraciones. Algunas grabaciones son más breves que el texto. Las voces y la pronunciación de los nombres locales pueden variar. Abre «Leer la historia» para ver la fuente. «Cuéntame más» usa la voz de tu dispositivo. Las búsquedas y sugerencias usan palabras clave, cercanía y coincidencias de MiniLM cuando están disponibles.")}</p>
  <h3>${tr("Location and privacy","Ubicación y privacidad")}</h3><p class="note">${tr("Your GPS position stays in this tab. Saved stories and recent trips stay in this browser. External maps open only by request and receive the selected route points or destination. Live playback works best with Rove visible.","Tu posición GPS se queda en esta pestaña. Las historias guardadas y las rutas recientes se conservan en este navegador. Si abres un mapa externo, recibirá los puntos de la ruta o el destino. La guía en vivo funciona mejor con Rove en pantalla.")}</p>
  <h3>${tr("Map credits","Créditos del mapa")}</h3><p class="note">${tr("Estimated routes omit traffic, closures, turn restrictions and ferries. Map and place data","Las rutas estimadas no tienen en cuenta el tráfico, los cierres, las restricciones de giro ni los ferris. Datos del mapa y de lugares")} © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${tr("OpenStreetMap contributors","colaboradores de OpenStreetMap")}</a>, ${tr("via Geofabrik","a través de Geofabrik")}. <a href="./geo.js" download>${tr("Road database","Red vial")}</a> ${tr("and <a href=\"./places.js\" download>places</a> under","y <a href=\"./places.js\" download>lugares</a> bajo")} <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>.</p>
@@ -1042,6 +1237,15 @@ function handle(a,v){
  case 'tryDemo':closeModal();if(v!=='trip')newTrip(6);launchPreview();break;
  case 'playNew':case 'playSaved':filter=a==='playSaved'?'Downloaded':'New';q='';playCollection();if(page==='story'){tab='browse';backPage='browse';prevPageScroll=0;nav()}break;
  case 'playList':playCollection();break;
+ case 'features':case 'savedFeatures':closeModal();savedFeaturesOnly=a==='savedFeatures';go('features');break;
+ case 'filterFeatures':savedFeaturesOnly=!savedFeaturesOnly;render({keepSize:true,keepMap:true});break;
+ case 'playFeature':if(selected?.id===v&&playing)pause();else startFeature(byId[v]);break;
+ case 'playFeatures':startFeature(playableFeatures()[0],true);break;
+ case 'featureChapter':startChapter(+v);break;
+ case 'exitFeatures':stop();go('features');break;
+ case 'saveFeature':if(byId[v]?.feature&&hasRecording(byId[v]))offlinePanel([byId[v]],byId[v].title);break;
+ case 'saveFeatures':offlinePanel(featureAudio(),featureTitle());break;
+ case 'saveGPS':offlinePanel(stories,shortTitle());break;
  case 'preview':launchPreview();break;
  case 'exitPreview':stop();go(playlist?'browse':'trip');break;
  case 'playTrip':if(playing&&selected?.id===v)pause();else launchPreview(route.stops.findIndex(x=>x.s.id===v));break;
@@ -1077,7 +1281,7 @@ function handle(a,v){
  case 'saveList':offlinePanel(collectionItems(),topicName(filter));break;
  case 'pauseSave':halt=true;updateOffline();break;
  case 'openSaved':closeModal();q='';filter='Downloaded';go('browse');break;
- case 'offline':offlinePanel();break;
+ case 'offline':downloads();break;
  case 'download':download();break;
  case 'removeCache':removeDownload();break;
  case 'settings':settings();break;
@@ -1085,7 +1289,7 @@ function handle(a,v){
  case 'setLang':setLanguage(v);break;
  case 'about':about();break;
  case 'install':modal(t('Add to Home Screen'),`<div class="col"><h3>${tr("On iPhone","En el iPhone")}</h3><p>${tr("Open this site in Safari. Tap Share, then Add to Home Screen. If that action is hidden, tap More or Edit Actions. Choose Open as Web App if available, then Add.","Abre este sitio en Safari. Toca Compartir y luego Agregar a inicio. Si no aparece, toca Más o Editar acciones. Si ves la opción Abrir como app web, actívala y toca Agregar.")}</p><h3>${tr("On Android","En Android")}</h3><p>${tr("Open the browser menu in Chrome, then Install app or Add to Home screen.","En Chrome, abre el menú y elige Instalar aplicación o Agregar a la pantalla principal.")}</p><p class="hint">${tr("Launch the new icon, sign in if prompted and download the guide before setting off.","Abre la guía desde el nuevo ícono, inicia sesión si te lo pide y descárgala antes de salir.")}</p></div>`);break;
- case 'clearRecent':historyIds=[];recentTrips=[];save('recent',[]);save('trips',[]);closeModal();render({keepMap:true,keepSize:true});toast(t('Recent stories and routes cleared.'));break;
+ case 'clearRecent':for(const s of features)for(const l of ['en','es'])save('position.'+l+'.'+s.id,0);historyIds=[];recentTrips=[];save('recent',[]);save('trips',[]);closeModal();render({keepMap:true,keepSize:true});toast(t('Recent stories and routes cleared.'));break;
  }
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)handle(b.dataset.a,b.dataset.val)});
@@ -1097,14 +1301,15 @@ document.addEventListener('input',e=>{
  if(t.id==='seek'){
   const s=page==='live'?selected:active;
   if(!s)return;
-  if(s!==selected){pause();loopThrough=false;playKind='story';loadTrack(s)}
-  audio.currentTime=+t.value;updateTime()
+  if(s!==selected){if(s.feature&&tracking)stopTracking();pause();loopThrough=false;playKind='story';loadTrack(s)}
+  seekAt(+t.value)
  }
 });
 window.addEventListener('offline',()=>toast(offline?t('Offline · Your Lombok guide is ready.'):t('Offline · Browse the map and read stories. Uncached audio may need a connection.')));
-window.addEventListener('online',()=>{retryAfter.clear();if(tracking){checkGPS();updateLive()}if(page==='home')refreshSaved()});
-window.addEventListener('offline',()=>{if(page==='home')refreshSaved()});
+window.addEventListener('online',()=>{retryAfter.clear();if(tracking){checkGPS();updateLive()}if(['home','features'].includes(page))refreshSaved();if(page==='story'&&active?.feature)render({keepMap:true,keepSize:true,scroll:view.scrollTop})});
+window.addEventListener('offline',()=>{if(['home','features'].includes(page))refreshSaved()});
 const openCollection = new URLSearchParams(window.location?.search||'').get('listen');
+if(openCollection==='long'&&features.length){page='features';tab='browse'}
 if(['new','population'].includes(openCollection)){
  filter=openCollection==='new'?'New':'Population';page='browse';tab='browse';
 }
